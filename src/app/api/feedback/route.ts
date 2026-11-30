@@ -6,6 +6,7 @@ import { handle, HttpError, requireUser } from "@/lib/auth";
 import { newId } from "@/lib/data";
 import { REWARD } from "@/lib/engine";
 import { applyLearning, rememberFeedback, resolvePlace } from "@/lib/learning";
+import { scheduleNudge, usersForProfiles } from "@/lib/push";
 
 const Body = z.object({
   spinId: z.string(),
@@ -72,6 +73,8 @@ export async function POST(req: Request) {
       status: "planned",
       context: { bucket: spin.context.bucket, moodIds: spin.context.moodIds, weekend: spin.context.weekend },
     });
+    const users = await usersForProfiles(user.householdId, spin.profileIds, user.id);
+    await scheduleNudge(user.householdId, visitId, users, when ? new Date(when) : new Date());
     return Response.json({ ok: true, visitId });
   });
 }

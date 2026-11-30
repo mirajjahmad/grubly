@@ -28,6 +28,19 @@ Time-of-day and mood interactions learn fastest, so "dessert late at night" does
 
 DoorDash, Uber Eats, OpenTable and Resy don't offer public APIs for ordering on a user's behalf, so Grubly deep-links into each app's search for that exact place (with party size and time for OpenTable), links to the place's website and Google Maps page, and offers tap-to-call with a pre-written order/booking script.
 
+### Notifications
+
+Turn them on per device in **Crew → Notifications** (on iPhone, add Grubly to the home screen first; iOS only allows web push for installed apps).
+
+- **"How was it?"**: about an hour after someone taps *Let's go*, everyone who was eating gets a nudge that opens straight to the rating card.
+- **Group spins**: when someone starts a remote Together spin, everyone else in it gets "Alex started a group spin, tap to vote", then "It's decided: …".
+
+Nudges are queued in the database and sent by `GET /api/cron/nudges`. Point any cron at it every 5–10 minutes (Vercel Cron on Pro, or a free pinger like cron-job.org) with `Authorization: Bearer $CRON_SECRET`. As a fallback, due nudges are also sent whenever anyone opens the app.
+
+### Remote Together mode
+
+Pick two or more people on the Spin tab and tap **📲 Vote on our phones**. Everyone gets a push and sees the same reels land on their own phone, then votes 👍/👎 on each pick. It locks in automatically when everyone has voted (most yeses, no vetoes). If everything gets vetoed, the host spins a fresh shortlist (already-shown places are excluded) or just picks one. Profiles without their own login are voted for by the host. Every vote also trains that person's taste profile.
+
 ## Tabs
 
 - **Spin**: who's eating, delivery/pickup/out, moods, a free-text craving, and the slot machine.
@@ -51,6 +64,7 @@ Without keys it runs in **demo mode** (fictional restaurants, engine-only picks)
 
 1. `turso db create grubly` → set `DATABASE_URL` and `DATABASE_AUTH_TOKEN`; run `npm run db:push` against it.
 2. Set `AUTH_SECRET`, `GOOGLE_PLACES_API_KEY`, `ANTHROPIC_API_KEY` in Vercel.
-3. Deploy. On iPhone: open the site in Safari → Share → **Add to Home Screen**.
+3. Set `NEXT_PUBLIC_VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `VAPID_SUBJECT` and `CRON_SECRET`, and point a cron at `/api/cron/nudges`.
+4. Deploy. On iPhone: open the site in Safari → Share → **Add to Home Screen**.
 
 Stack: Next.js 16 (App Router) · Tailwind v4 · Framer Motion · Drizzle + libSQL · Claude API (`claude-opus-5-5`).

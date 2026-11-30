@@ -11,7 +11,8 @@ export interface Me {
   profiles: Profile[];
   moods: Mood[];
   myProfileId: string | null;
-  features: { places: boolean; claude: boolean };
+  features: { places: boolean; claude: boolean; push: boolean };
+  pushKey: string | null;
 }
 
 interface Ctx {

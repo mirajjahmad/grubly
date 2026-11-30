@@ -3,9 +3,11 @@
 import { CalendarHeart, Dices, Heart, LogOut, SlidersHorizontal, Users } from "lucide-react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { useCallback, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useState, type ReactNode } from "react";
 import { AppProvider, useMe } from "@/components/AppProvider";
 import { Logo } from "@/components/Logo";
+import { GroupBanner } from "@/components/GroupBanner";
+import { registerSW } from "@/components/Notifications";
 import { cx, Toast } from "@/components/ui";
 import { api } from "@/lib/client";
 
@@ -26,6 +28,10 @@ export function AppShell({ children }: { children: ReactNode }) {
   const doRefresh = useCallback(async () => {
     await refresh();
   }, [refresh]);
+  useEffect(() => {
+    // Keep the service worker installed so pushes can be shown.
+    registerSW()?.catch(() => {});
+  }, []);
 
   if (!me) {
     return (
@@ -75,7 +81,10 @@ export function AppShell({ children }: { children: ReactNode }) {
           </button>
         </aside>
 
-        <main className="min-w-0 flex-1 px-4 pb-28 pt-4 sm:px-6 lg:py-6 lg:pl-2 lg:pr-8">{children}</main>
+        <main className="min-w-0 flex-1 px-4 pb-28 pt-4 sm:px-6 lg:py-6 lg:pl-2 lg:pr-8">
+          <GroupBanner />
+          {children}
+        </main>
 
         {/* Mobile tab bar */}
         <nav className="safe-bottom fixed inset-x-0 bottom-0 z-40 border-t border-line bg-white/90 backdrop-blur-lg lg:hidden">

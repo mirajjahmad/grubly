@@ -1,5 +1,5 @@
 import { sqliteTable, text, integer, real, index } from "drizzle-orm/sqlite-core";
-import type { Baseline, Dials, DiningMode, Place, ProfileNote, TimeBucket, Weights } from "@/lib/types";
+import type { Baseline, Dials, DiningMode, Pick, Place, ProfileNote, TimeBucket, Weights } from "@/lib/types";
 
 const now = () => new Date().toISOString();
 
@@ -117,3 +117,56 @@ export const placeCache = sqliteTable("place_cache", {
   data: text("data", { mode: "json" }).$type<Place>().notNull(),
   fetchedAt: text("fetched_at").notNull().$defaultFn(now),
 });
+
+/** One row per browser/device that allowed notifications. */
+export const pushSubscriptions = sqliteTable("push_subscriptions", {
+  id: text("id").primaryKey(),
+  userId: text("user_id").notNull(),
+  householdId: text("household_id").notNull(),
+  endpoint: text("endpoint").notNull().unique(),
+  p256dh: text("p256dh").notNull(),
+  auth: text("auth").notNull(),
+  createdAt: text("created_at").notNull().$defaultFn(now),
+});
+
+/** "How was it?" reminders, sent ~1h after someone hits Let's go. */
+export const nudges = sqliteTable(
+  "nudges",
+  {
+    id: text("id").primaryKey(),
+    householdId: text("household_id").notNull(),
+    visitId: text("visit_id").notNull(),
+    userIds: text("user_ids", { mode: "json" }).$type<string[]>().notNull(),
+    sendAt: text("send_at").notNull(),
+    sentAt: text("sent_at"),
+  },
+  (t) => [index("nudges_due_idx").on(t.sentAt, t.sendAt)],
+);
+
+export type GroupStatus = "spinning" | "voting" | "decided" | "cancelled" | "failed";
+
+/** A remote Together-mode round: everyone votes on the shortlist from their own phone. */
+export const groupSessions = sqliteTable(
+  "group_sessions",
+  {
+    id: text("id").primaryKey(),
+    householdId: text("household_id").notNull(),
+    hostUserId: text("host_user_id").notNull(),
+    profileIds: text("profile_ids", { mode: "json" }).$type<string[]>().notNull(),
+    input: text("input", { mode: "json" }).$type<Record<string, unknown>>().notNull(),
+    status: text("status").$type<GroupStatus>().notNull(),
+    round: integer("round").notNull().default(1),
+    spinId: text("spin_id"),
+    picks: text("picks", { mode: "json" }).$type<Pick[]>().notNull(),
+    teaser: text("teaser"),
+    // votes[profileId][placeId] = 1 (yes) | -1 (no)
+    votes: text("votes", { mode: "json" }).$type<Record<string, Record<string, number>>>().notNull(),
+    shownIds: text("shown_ids", { mode: "json" }).$type<string[]>().notNull(),
+    winnerPlaceId: text("winner_place_id"),
+    visitId: text("visit_id"),
+    error: text("error"),
+    updatedAt: text("updated_at").notNull().$defaultFn(now),
+    createdAt: text("created_at").notNull().$defaultFn(now),
+  },
+  (t) => [index("group_household_idx").on(t.householdId, t.status)],
+);

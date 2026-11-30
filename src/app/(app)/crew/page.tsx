@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { useApp } from "@/components/AppProvider";
 import { LocationModal } from "@/components/LocationModal";
+import { NotificationSettings } from "@/components/Notifications";
 import { Avatar, Button, Card, cx, Modal, SectionTitle } from "@/components/ui";
 import { api } from "@/lib/client";
 import { PROFILE_COLORS_CLIENT } from "@/lib/colors";
@@ -113,6 +114,10 @@ export default function CrewPage() {
                 <MapPin className="size-4 shrink-0 text-tangerine" />
                 <span className="truncate">{me.household.address ?? "Not set"}</span>
               </button>
+            </div>
+            <div>
+              <span className="mb-1.5 block text-sm font-semibold">Notifications</span>
+              <NotificationSettings />
             </div>
             <div>
               <span className="mb-1.5 block text-sm font-semibold">Integrations</span>

@@ -3,6 +3,7 @@
 import { AnimatePresence, motion } from "framer-motion";
 import { Check, ChevronDown, Clock, MapPin, Navigation, RotateCcw, Sparkles, Star, ThumbsDown, Wand2 } from "lucide-react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useApp } from "@/components/AppProvider";
 import { Burst } from "@/components/Burst";
@@ -71,6 +72,27 @@ export default function SpinPage() {
   const partyProfiles = me.profiles.filter((p) => party.includes(p.id));
   const busy = slots.some((s) => s.phase === "spinning" || s.phase === "landing");
 
+  const buildInput = useCallback(
+    (l: Loc, count: number, exclude: string[]) => {
+      const now = new Date();
+      return {
+        profileIds: party,
+        moodIds,
+        mode,
+        dials: { ...dials, shortlistSize: count },
+        lat: l.lat,
+        lng: l.lng,
+        locationLabel: l.label,
+        craving: craving.trim() || undefined,
+        excludePlaceIds: exclude.slice(-200),
+        clientHour: now.getHours(),
+        clientDay: now.getDay(),
+        clientTime: now.toLocaleString([], { weekday: "long", hour: "numeric", minute: "2-digit" }),
+      };
+    },
+    [party, moodIds, mode, dials, craving],
+  );
+
   const stream = useCallback(
     async (count: number, exclude: string[], onResult: (picks: Pick[], spinId: string) => void) => {
       if (!loc) {
@@ -78,27 +100,13 @@ export default function SpinPage() {
         return false;
       }
       const started = Date.now();
-      const now = new Date();
       setStage("scout");
       setStatus("Warming up…");
       try {
         const res = await fetch("/api/spin", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            profileIds: party,
-            moodIds,
-            mode,
-            dials: { ...dials, shortlistSize: count },
-            lat: loc.lat,
-            lng: loc.lng,
-            locationLabel: loc.label,
-            craving: craving.trim() || undefined,
-            excludePlaceIds: exclude.slice(-200),
-            clientHour: now.getHours(),
-            clientDay: now.getDay(),
-            clientTime: now.toLocaleString([], { weekday: "long", hour: "numeric", minute: "2-digit" }),
-          }),
+          body: JSON.stringify(buildInput(loc, count, exclude)),
         });
         if (!res.ok || !res.body) throw new Error((await res.json().catch(() => ({}))).error ?? "Spin failed");
         const reader = res.body.getReader();
@@ -138,8 +146,24 @@ export default function SpinPage() {
         return false;
       }
     },
-    [loc, party, moodIds, mode, dials, craving, toast],
+    [loc, buildInput, toast],
   );
+
+  // Remote Together mode: everyone in the party votes from their own phone.
+  const router = useRouter();
+  const [starting, setStarting] = useState(false);
+  const othersWithLogins = partyProfiles.filter((p) => p.userId && p.userId !== me.user.id);
+  const startGroup = async () => {
+    if (!loc) return setLocOpen(true);
+    setStarting(true);
+    try {
+      const { id } = await api<{ id: string }>("/api/sessions", { body: buildInput(loc, dials.shortlistSize, []) });
+      router.push(`/together/${id}`);
+    } catch (e) {
+      toast(e instanceof Error ? e.message : "Couldn't start a group spin");
+      setStarting(false);
+    }
+  };
 
   const spinAll = async () => {
     if (busy) return;
@@ -300,6 +324,12 @@ export default function SpinPage() {
               <p className="min-h-5 text-sm text-white/70">
                 {busy ? status : stage === "done" && meta ? (meta.usedAI ? "✨ Shortlisted by the Curator agent" : "⚙️ Shortlisted by the taste engine") : "Pick who's eating and the vibe, then hit spin."}
               </p>
+              <div className="flex w-full flex-col gap-2 sm:w-auto sm:flex-row">
+              {together && othersWithLogins.length ? (
+                <Button size="lg" variant="outline" onClick={startGroup} loading={starting} disabled={busy} className="w-full border-white/20 bg-white/10 text-white hover:bg-white/20 sm:w-auto">
+                  📲 Vote on our phones
+                </Button>
+              ) : null}
               <Button size="lg" onClick={spinAll} disabled={busy} className="w-full min-w-[200px] text-lg sm:w-auto">
                 {idle ? (
                   <>
@@ -311,6 +341,7 @@ export default function SpinPage() {
                   </>
                 )}
               </Button>
+              </div>
             </div>
           </div>
 
@@ -352,7 +383,12 @@ export default function SpinPage() {
                 + Add
               </Link>
             </div>
-            {together ? <p className="mt-2 text-xs text-muted">Together mode finds places everyone will be happy with, not just the average.</p> : null}
+            {together ? (
+              <p className="mt-2 text-xs text-muted">
+                Together mode finds places everyone will be happy with, not just the average.
+                {othersWithLogins.length ? " Tap “Vote on our phones” to let everyone vote from their own phone." : " Invite them from Crew so they can vote from their own phone."}
+              </p>
+            ) : null}
 
             <h3 className="mb-3 mt-5 text-lg font-bold">How are we eating?</h3>
             <Segmented
@@ -539,7 +575,15 @@ function RateRecent() {
   const load = useCallback(async () => {
     const from = new Date(Date.now() - 21 * 86400_000).toISOString();
     const { visits } = await api<{ visits: Visit[] }>(`/api/visits?from=${encodeURIComponent(from)}&to=${encodeURIComponent(new Date().toISOString())}`);
-    setVisits(visits.filter((v) => v.status === "planned" && Date.now() - new Date(v.date).getTime() > 45 * 60000).slice(-3).reverse());
+    const focus = new URLSearchParams(window.location.search).get("rate");
+    setVisits(
+      visits
+        .filter((v) => v.status === "planned" && (v.id === focus || Date.now() - new Date(v.date).getTime() > 45 * 60000))
+        .sort((a, b) => (a.id === focus ? 1 : b.id === focus ? -1 : 0))
+        .slice(-3)
+        .reverse(),
+    );
+    if (focus) setTimeout(() => document.getElementById("rate-recent")?.scrollIntoView({ behavior: "smooth", block: "center" }), 300);
   }, []);
   useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect -- fetch on mount; state is set after the await
@@ -558,7 +602,7 @@ function RateRecent() {
     load();
   };
   return (
-    <Card className="p-5">
+    <Card className="p-5" id="rate-recent">
       <h3 className="text-lg font-bold">How was it? 🍽️</h3>
       <p className="mb-3 text-sm text-muted">Rate your recent picks so Grubly gets smarter.</p>
       <div className="space-y-3">

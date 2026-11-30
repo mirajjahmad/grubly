@@ -1,4 +1,6 @@
+import { after } from "next/server";
 import { handle, requireUser } from "@/lib/auth";
+import { hasPush, pushPublicKey, sendDueNudges } from "@/lib/push";
 import { getHousehold, getMoods, getProfiles } from "@/lib/data";
 import { hasClaude } from "@/lib/agents";
 import { hasPlacesKey } from "@/lib/places";
@@ -6,6 +8,8 @@ import { hasPlacesKey } from "@/lib/places";
 export async function GET() {
   return handle(async () => {
     const user = await requireUser();
+    // Cheap fallback for nudges when no cron is configured.
+    after(() => sendDueNudges().catch(() => {}));
     const [household, profiles, moods] = await Promise.all([
       getHousehold(user.householdId),
       getProfiles(user.householdId),
@@ -25,7 +29,8 @@ export async function GET() {
       profiles,
       moods,
       myProfileId: profiles.find((p) => p.userId === user.id)?.id ?? null,
-      features: { places: hasPlacesKey(), claude: hasClaude() },
+      features: { places: hasPlacesKey(), claude: hasClaude(), push: hasPush() },
+      pushKey: pushPublicKey(),
     });
   });
 }

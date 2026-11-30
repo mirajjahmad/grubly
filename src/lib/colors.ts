@@ -1,0 +1,1 @@
+export const PROFILE_COLORS_CLIENT = ["#F97316", "#EC4899", "#8B5CF6", "#0EA5E9", "#10B981", "#EAB308"];

@@ -1,0 +1,593 @@
+"use client";
+
+import { AnimatePresence, motion } from "framer-motion";
+import { Check, ChevronDown, Clock, MapPin, Navigation, RotateCcw, Sparkles, Star, ThumbsDown, Wand2 } from "lucide-react";
+import Link from "next/link";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useApp } from "@/components/AppProvider";
+import { Burst } from "@/components/Burst";
+import { LocationModal, type Loc } from "@/components/LocationModal";
+import { OrderSheet } from "@/components/OrderSheet";
+import { SlotMachine, type ReelItem, type Slot } from "@/components/SlotMachine";
+import { Avatar, Button, Card, Chip, cx, Segmented, Stars } from "@/components/ui";
+import { VetoSheet } from "@/components/VetoSheet";
+import { api, greeting } from "@/lib/client";
+import type { Dials, DiningMode, Pick, SpinEvent, Visit } from "@/lib/types";
+
+type Stage = "scout" | "taste" | "curate" | "done";
+const STAGES: { key: Stage; label: string; emoji: string }[] = [
+  { key: "scout", label: "Scout", emoji: "🔭" },
+  { key: "taste", label: "Taste", emoji: "👅" },
+  { key: "curate", label: "Curate", emoji: "🧑‍🍳" },
+];
+
+const MIN_SPIN_MS = 1500;
+const LS = "grubly:spin-prefs";
+
+export default function SpinPage() {
+  const { me, toast } = useApp();
+  const mine = me.profiles.find((p) => p.id === me.myProfileId) ?? me.profiles[0];
+
+  // ---- Spin settings (remembered per device) ----
+  const [saved] = useState<{ party?: string[]; mode?: DiningMode } | null>(() => {
+    try {
+      return JSON.parse(localStorage.getItem(LS) ?? "null");
+    } catch {
+      return null;
+    }
+  });
+  const [party, setParty] = useState<string[]>(() => {
+    const valid = (saved?.party ?? []).filter((id) => me.profiles.some((p) => p.id === id));
+    return valid.length ? valid : mine ? [mine.id] : [];
+  });
+  const [mode, setMode] = useState<DiningMode>(saved?.mode ?? mine?.baseline.favoriteModes[0] ?? "delivery");
+  const [moodIds, setMoodIds] = useState<string[]>([]);
+  const [craving, setCraving] = useState("");
+  const [dials, setDials] = useState<Dials>(me.household.dials);
+  const [showMore, setShowMore] = useState(false);
+  const [loc, setLoc] = useState<Loc | null>(
+    me.household.lat != null && me.household.lng != null ? { lat: me.household.lat, lng: me.household.lng, label: me.household.address ?? "Home" } : null,
+  );
+  const [locOpen, setLocOpen] = useState(false);
+
+  useEffect(() => {
+    localStorage.setItem(LS, JSON.stringify({ party, mode }));
+  }, [party, mode]);
+
+  // ---- Spin state ----
+  const [slots, setSlots] = useState<Slot[]>(() => Array.from({ length: me.household.dials.shortlistSize }, () => ({ phase: "idle", pick: null, spinId: null })));
+  const [pool, setPool] = useState<ReelItem[]>([]);
+  const [stage, setStage] = useState<Stage | null>(null);
+  const [status, setStatus] = useState<string>("");
+  const [teaser, setTeaser] = useState<string | null>(null);
+  const [meta, setMeta] = useState<{ usedAI: boolean; demo: boolean } | null>(null);
+  const [accepted, setAccepted] = useState<Record<number, boolean>>({});
+  const [burst, setBurst] = useState(false);
+  const shown = useRef(new Set<string>());
+
+  const [orderFor, setOrderFor] = useState<Pick | null>(null);
+  const [vetoFor, setVetoFor] = useState<number | null>(null);
+
+  const partyProfiles = me.profiles.filter((p) => party.includes(p.id));
+  const busy = slots.some((s) => s.phase === "spinning" || s.phase === "landing");
+
+  const stream = useCallback(
+    async (count: number, exclude: string[], onResult: (picks: Pick[], spinId: string) => void) => {
+      if (!loc) {
+        setLocOpen(true);
+        return false;
+      }
+      const started = Date.now();
+      const now = new Date();
+      setStage("scout");
+      setStatus("Warming up…");
+      try {
+        const res = await fetch("/api/spin", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            profileIds: party,
+            moodIds,
+            mode,
+            dials: { ...dials, shortlistSize: count },
+            lat: loc.lat,
+            lng: loc.lng,
+            locationLabel: loc.label,
+            craving: craving.trim() || undefined,
+            excludePlaceIds: exclude.slice(-200),
+            clientHour: now.getHours(),
+            clientDay: now.getDay(),
+            clientTime: now.toLocaleString([], { weekday: "long", hour: "numeric", minute: "2-digit" }),
+          }),
+        });
+        if (!res.ok || !res.body) throw new Error((await res.json().catch(() => ({}))).error ?? "Spin failed");
+        const reader = res.body.getReader();
+        const dec = new TextDecoder();
+        let buf = "";
+        for (;;) {
+          const { value, done } = await reader.read();
+          if (done) break;
+          buf += dec.decode(value, { stream: true });
+          let nl;
+          while ((nl = buf.indexOf("\n")) >= 0) {
+            const line = buf.slice(0, nl).trim();
+            buf = buf.slice(nl + 1);
+            if (!line) continue;
+            const ev = JSON.parse(line) as SpinEvent;
+            if (ev.type === "status") {
+              setStage(ev.stage);
+              setStatus(ev.message);
+            } else if (ev.type === "candidates") {
+              setPool(ev.items);
+            } else if (ev.type === "result") {
+              const wait = Math.max(0, MIN_SPIN_MS - (Date.now() - started));
+              await new Promise((r) => setTimeout(r, wait));
+              setTeaser(ev.teaser);
+              setMeta({ usedAI: ev.usedAI, demo: ev.demo });
+              ev.picks.forEach((p) => shown.current.add(p.place.id));
+              onResult(ev.picks, ev.spinId);
+            } else if (ev.type === "error") {
+              throw new Error(ev.message);
+            }
+          }
+        }
+        return true;
+      } catch (e) {
+        toast(e instanceof Error ? e.message : "Spin failed");
+        setStage(null);
+        return false;
+      }
+    },
+    [loc, party, moodIds, mode, dials, craving, toast],
+  );
+
+  const spinAll = async () => {
+    if (busy) return;
+    // Spinning again without choosing is a (weak) signal against what was shown.
+    const unchosen = slots.filter((s, i) => s.phase === "done" && s.pick && !accepted[i]);
+    const bySpin = new Map<string, string[]>();
+    for (const s of unchosen) bySpin.set(s.spinId!, [...(bySpin.get(s.spinId!) ?? []), s.pick!.place.id]);
+    bySpin.forEach((ids, spinId) => api("/api/feedback", { body: { spinId, kind: "reroll", shownPlaceIds: ids } }).catch(() => {}));
+
+    const n = dials.shortlistSize;
+    setAccepted({});
+    setTeaser(null);
+    setBurst(false);
+    setSlots(Array.from({ length: n }, () => ({ phase: "spinning", pick: null, spinId: null })));
+    const ok = await stream(n, [...shown.current], (picks, spinId) => {
+      setSlots(Array.from({ length: n }, (_, i) => (picks[i] ? { phase: "landing", pick: picks[i], spinId } : { phase: "vetoed", pick: null, spinId: null })));
+    });
+    if (!ok) setSlots(Array.from({ length: n }, () => ({ phase: "idle", pick: null, spinId: null })));
+  };
+
+  const respinSlot = async (i: number) => {
+    setSlots((s) => s.map((x, j) => (j === i ? { phase: "spinning", pick: null, spinId: null } : x)));
+    const others = slots.filter((_, j) => j !== i).map((s) => s.pick?.place.id).filter(Boolean) as string[];
+    const ok = await stream(1, [...shown.current, ...others], (picks, spinId) => {
+      setSlots((s) => s.map((x, j) => (j === i ? (picks[0] ? { phase: "landing", pick: picks[0], spinId } : { phase: "vetoed", pick: null, spinId: null }) : x)));
+    });
+    if (!ok) setSlots((s) => s.map((x, j) => (j === i ? { phase: "vetoed", pick: null, spinId: null } : x)));
+  };
+
+  const onLanded = useCallback((i: number) => {
+    setSlots((s) => s.map((x, j) => (j === i && x.phase === "landing" ? { ...x, phase: "done" as const } : x)));
+  }, []);
+
+  // Celebrate once every reel has stopped.
+  const wasBusy = useRef(false);
+  useEffect(() => {
+    if (wasBusy.current && !busy && slots.some((s) => s.phase === "done")) {
+      setStage("done");
+      setBurst(true);
+      const t = setTimeout(() => setBurst(false), 1800);
+      wasBusy.current = busy;
+      return () => clearTimeout(t);
+    }
+    wasBusy.current = busy;
+  }, [busy, slots]);
+
+  const accept = async (i: number) => {
+    const s = slots[i];
+    if (!s.pick || !s.spinId) return;
+    setAccepted((a) => ({ ...a, [i]: true }));
+    setOrderFor(s.pick);
+    try {
+      await api("/api/feedback", { body: { spinId: s.spinId, kind: "accept", placeId: s.pick.place.id } });
+    } catch (e) {
+      toast(e instanceof Error ? e.message : "Couldn't save that");
+    }
+  };
+
+  const veto = async (reason: string, profileIds: string[]) => {
+    const i = vetoFor!;
+    const s = slots[i];
+    setVetoFor(null);
+    if (s.pick && s.spinId) {
+      api("/api/feedback", { body: { spinId: s.spinId, kind: "veto", placeId: s.pick.place.id, reason: reason || undefined, profileIds } })
+        .then(() => reason && toast("Noted. Grubly will remember that 🧠"))
+        .catch(() => {});
+    }
+    respinSlot(i);
+  };
+
+  const toggleParty = (id: string) => setParty((p) => (p.includes(id) ? (p.length > 1 ? p.filter((x) => x !== id) : p) : [...p, id]));
+  const toggleMood = (id: string) => setMoodIds((m) => (m.includes(id) ? m.filter((x) => x !== id) : [...m, id]));
+  const setCount = (n: number) => {
+    setDials((d) => ({ ...d, shortlistSize: n }));
+    if (!busy) setSlots(Array.from({ length: n }, () => ({ phase: "idle", pick: null, spinId: null })));
+  };
+
+  const idle = slots.every((s) => s.phase === "idle");
+  const together = partyProfiles.length > 1;
+
+  return (
+    <div className="mx-auto max-w-[1400px]">
+      {/* Top bar */}
+      <header className="mb-5 flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <p className="text-sm font-semibold text-muted">{greeting()},</p>
+          <h1 className="text-3xl font-extrabold sm:text-4xl">{me.user.name.split(" ")[0]} 👋</h1>
+        </div>
+        <div className="flex items-center gap-2">
+          <button
+            onClick={() => setLocOpen(true)}
+            className="flex max-w-[260px] items-center gap-2 rounded-full bg-white px-4 py-2.5 text-sm font-semibold shadow-card hover:shadow-pop cursor-pointer"
+          >
+            <MapPin className="size-4 shrink-0 text-tangerine" />
+            <span className="truncate">{loc?.label ?? "Set your location"}</span>
+          </button>
+          <div className="hidden items-center gap-2 rounded-full bg-white px-4 py-2.5 text-sm font-semibold shadow-card sm:flex">
+            <Clock className="size-4 text-tangerine" />
+            {new Date().toLocaleDateString([], { weekday: "short", month: "short", day: "numeric" })}
+          </div>
+        </div>
+      </header>
+
+      {meta?.demo || (!me.features.places && idle) ? (
+        <div className="mb-4 rounded-2xl bg-butter px-4 py-3 text-sm font-medium text-butter-ink">
+          🧪 Demo mode: these are made-up restaurants. Add a <code className="font-bold">GOOGLE_PLACES_API_KEY</code> to see real places near you.
+        </div>
+      ) : null}
+
+      <div className="grid gap-5 xl:grid-cols-12">
+        {/* HERO */}
+        <section className="xl:col-span-8">
+          <div className="relative overflow-clip rounded-[34px] bg-ink p-4 text-white shadow-pop sm:p-6">
+            <div className="pointer-events-none absolute -right-24 -top-24 size-80 rounded-full bg-tangerine/40 blur-3xl" />
+            <div className="pointer-events-none absolute -bottom-32 -left-16 size-72 rounded-full bg-[#FFC857]/20 blur-3xl" />
+            <Burst show={burst} />
+
+            <div className="relative mb-4 flex flex-wrap items-end justify-between gap-3">
+              <div>
+                <div className="mb-1 inline-flex items-center gap-1.5 rounded-full bg-white/10 px-3 py-1 text-xs font-semibold text-white/80">
+                  {together ? "💞 Together mode" : "🎯 Solo mode"} · {partyProfiles.map((p) => p.name).join(" + ")}
+                </div>
+                <h2 className="text-2xl font-extrabold sm:text-3xl">
+                  <AnimatePresence mode="wait">
+                    <motion.span key={teaser ?? "q"} initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -8 }} className="block">
+                      {teaser && stage === "done" ? teaser : busy ? "Spinning up something good…" : "Can't decide? Let's spin."}
+                    </motion.span>
+                  </AnimatePresence>
+                </h2>
+              </div>
+              {/* Agent pipeline */}
+              <div className="flex items-center gap-1.5">
+                {STAGES.map((s, i) => {
+                  const idx = stage ? STAGES.findIndex((x) => x.key === stage) : -1;
+                  const doneStage = stage === "done" || idx > i;
+                  const active = idx === i && busy;
+                  return (
+                    <div
+                      key={s.key}
+                      className={cx(
+                        "flex items-center gap-1 rounded-full px-2.5 py-1 text-xs font-bold transition",
+                        doneStage ? "bg-mint text-mint-ink" : active ? "animate-pulse-soft bg-tangerine text-white" : "bg-white/10 text-white/50",
+                      )}
+                    >
+                      <span>{doneStage ? "✓" : s.emoji}</span>
+                      {s.label}
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+
+            <div className="relative">
+              <SlotMachine slots={slots} pool={pool} onLanded={onLanded} spinning={busy} />
+            </div>
+
+            <div className="relative mt-4 flex flex-col items-center gap-3 sm:flex-row sm:justify-between">
+              <p className="min-h-5 text-sm text-white/70">
+                {busy ? status : stage === "done" && meta ? (meta.usedAI ? "✨ Shortlisted by the Curator agent" : "⚙️ Shortlisted by the taste engine") : "Pick who's eating and the vibe, then hit spin."}
+              </p>
+              <Button size="lg" onClick={spinAll} disabled={busy} className="w-full min-w-[200px] text-lg sm:w-auto">
+                {idle ? (
+                  <>
+                    <Sparkles className="size-5" /> Spin
+                  </>
+                ) : (
+                  <>
+                    <RotateCcw className="size-5" /> Spin again
+                  </>
+                )}
+              </Button>
+            </div>
+          </div>
+
+          {/* Pick details under each reel */}
+          <div className={cx("mt-4 grid gap-3", slots.length === 1 ? "mx-auto max-w-sm grid-cols-1" : slots.length === 2 ? "sm:grid-cols-2" : "sm:grid-cols-3")}>
+            {slots.map((s, i) => (
+              <AnimatePresence key={i} mode="wait">
+                {s.phase === "done" && s.pick ? (
+                  <motion.div key={s.pick.place.id} initial={{ opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }} transition={{ delay: 0.1 }}>
+                    <PickCard pick={s.pick} accepted={!!accepted[i]} onGo={() => (accepted[i] ? setOrderFor(s.pick) : accept(i))} onNope={() => setVetoFor(i)} />
+                  </motion.div>
+                ) : s.phase === "vetoed" && !busy ? (
+                  <motion.div key="v" initial={{ opacity: 0 }} animate={{ opacity: 1 }}>
+                    <Card className="flex h-full flex-col items-center justify-center gap-2 p-5 text-center">
+                      <div className="text-sm text-muted">Nothing else fits right now.</div>
+                      <Button size="sm" variant="soft" onClick={() => respinSlot(i)}>
+                        <RotateCcw className="size-4" /> Try this reel again
+                      </Button>
+                    </Card>
+                  </motion.div>
+                ) : null}
+              </AnimatePresence>
+            ))}
+          </div>
+        </section>
+
+        {/* CONTROLS */}
+        <aside className="space-y-4 xl:col-span-4">
+          <Card className="p-5">
+            <h3 className="mb-3 text-lg font-bold">Who&apos;s eating?</h3>
+            <div className="flex flex-wrap gap-2">
+              {me.profiles.map((p) => (
+                <Chip key={p.id} active={party.includes(p.id)} tone="ink" onClick={() => toggleParty(p.id)}>
+                  <Avatar emoji={p.emoji} color={p.color} size={24} />
+                  {p.name}
+                </Chip>
+              ))}
+              <Link href="/crew" className="inline-flex h-10 items-center rounded-full border border-dashed border-line px-4 text-sm font-semibold text-muted hover:text-ink">
+                + Add
+              </Link>
+            </div>
+            {together ? <p className="mt-2 text-xs text-muted">Together mode finds places everyone will be happy with, not just the average.</p> : null}
+
+            <h3 className="mb-3 mt-5 text-lg font-bold">How are we eating?</h3>
+            <Segmented
+              value={mode}
+              onChange={setMode}
+              options={[
+                { value: "delivery", label: "🛵 Delivery" },
+                { value: "pickup", label: "🥡 Pickup" },
+                { value: "dinein", label: "🍽️ Out" },
+              ]}
+            />
+
+            <div className="mb-3 mt-5 flex items-center justify-between">
+              <h3 className="text-lg font-bold">What&apos;s the mood?</h3>
+              <Link href="/tuner" className="text-xs font-semibold text-tangerine hover:underline">
+                Edit moods
+              </Link>
+            </div>
+            <div className="flex flex-wrap gap-2">
+              {me.moods.map((m) => (
+                <Chip key={m.id} active={moodIds.includes(m.id)} onClick={() => toggleMood(m.id)} title={m.description}>
+                  <span>{m.emoji}</span>
+                  {m.name}
+                </Chip>
+              ))}
+            </div>
+
+            <div className="mt-5 flex items-center gap-2 rounded-2xl border border-line bg-cream px-4 focus-within:border-tangerine">
+              <Wand2 className="size-4 shrink-0 text-tangerine" />
+              <input
+                value={craving}
+                onChange={(e) => setCraving(e.target.value)}
+                placeholder="Craving anything? e.g. “something soupy”"
+                className="h-12 w-full bg-transparent text-sm outline-none"
+              />
+            </div>
+
+            <button onClick={() => setShowMore((s) => !s)} className="mt-4 flex w-full items-center justify-between text-sm font-semibold text-muted hover:text-ink cursor-pointer">
+              Quick tweaks for this spin
+              <ChevronDown className={cx("size-4 transition", showMore && "rotate-180")} />
+            </button>
+            <AnimatePresence>
+              {showMore ? (
+                <motion.div initial={{ height: 0, opacity: 0 }} animate={{ height: "auto", opacity: 1 }} exit={{ height: 0, opacity: 0 }} className="overflow-hidden">
+                  <div className="space-y-4 pt-4">
+                    <div>
+                      <div className="mb-2 text-sm font-semibold">How many options?</div>
+                      <Segmented
+                        value={String(dials.shortlistSize) as "1" | "2" | "3"}
+                        onChange={(v) => setCount(Number(v))}
+                        options={[
+                          { value: "1", label: "Just 1" },
+                          { value: "2", label: "2" },
+                          { value: "3", label: "3" },
+                        ]}
+                      />
+                    </div>
+                    <div>
+                      <div className="mb-2 text-sm font-semibold">Budget</div>
+                      <div className="flex gap-2">
+                        {[1, 2, 3, 4].map((n) => (
+                          <Chip
+                            key={n}
+                            active={n >= dials.budgetMin && n <= dials.budgetMax}
+                            className="flex-1 justify-center"
+                            onClick={() =>
+                              setDials((d) =>
+                                n < d.budgetMin ? { ...d, budgetMin: n } : n > d.budgetMax ? { ...d, budgetMax: n } : n === d.budgetMin && n < d.budgetMax ? { ...d, budgetMin: n + 1 } : n === d.budgetMax && n > d.budgetMin ? { ...d, budgetMax: n - 1 } : d,
+                              )
+                            }
+                          >
+                            {"$".repeat(n)}
+                          </Chip>
+                        ))}
+                      </div>
+                    </div>
+                    <label className="block">
+                      <div className="mb-2 flex justify-between text-sm font-semibold">
+                        <span>Max distance</span>
+                        <span className="text-tangerine-dark">{dials.maxDistanceKm} km</span>
+                      </div>
+                      <input
+                        type="range"
+                        className="dial w-full"
+                        min={1}
+                        max={25}
+                        step={1}
+                        value={dials.maxDistanceKm}
+                        style={{ ["--fill" as string]: `${((dials.maxDistanceKm - 1) / 24) * 100}%` }}
+                        onChange={(e) => setDials((d) => ({ ...d, maxDistanceKm: Number(e.target.value) }))}
+                      />
+                    </label>
+                    <p className="text-xs text-muted">
+                      These reset next time. To change the defaults, use the <Link href="/tuner" className="font-semibold text-tangerine">Tuner</Link>.
+                    </p>
+                  </div>
+                </motion.div>
+              ) : null}
+            </AnimatePresence>
+          </Card>
+
+          <RateRecent />
+        </aside>
+      </div>
+
+      <LocationModal
+        open={locOpen}
+        onClose={() => setLocOpen(false)}
+        onPicked={(l, saved) => {
+          setLoc(l);
+          setLocOpen(false);
+          toast(saved ? "Home base saved 📍" : "Using your current location");
+        }}
+      />
+      <OrderSheet
+        key={`order-${orderFor?.place.id ?? "none"}`}
+        place={orderFor?.place ?? null}
+        mode={mode}
+        partySize={partyProfiles.length}
+        name={me.user.name.split(" ")[0]}
+        open={!!orderFor}
+        onClose={() => setOrderFor(null)}
+      />
+      <VetoSheet
+        key={`veto-${vetoFor ?? "none"}`}
+        place={vetoFor != null ? (slots[vetoFor]?.pick?.place ?? null) : null}
+        party={partyProfiles}
+        open={vetoFor != null}
+        onClose={() => setVetoFor(null)}
+        onSubmit={veto}
+      />
+    </div>
+  );
+}
+
+function PickCard({ pick, accepted, onGo, onNope }: { pick: Pick; accepted: boolean; onGo: () => void; onNope: () => void }) {
+  const p = pick.place;
+  return (
+    <Card className={cx("flex h-full flex-col p-4 transition", accepted && "ring-2 ring-mint-ink")}>
+      <div className="mb-1 flex items-start gap-2">
+        <span className="text-2xl leading-none">{pick.emoji}</span>
+        <div className="min-w-0">
+          <div className="font-display text-[17px] font-bold leading-tight">{pick.headline}</div>
+          <div className="truncate text-xs font-semibold text-muted">{p.name}</div>
+        </div>
+      </div>
+      <p className="mb-3 text-sm text-ink-soft">{pick.why}</p>
+      <div className="mb-4 flex flex-wrap gap-1.5 text-xs font-semibold">
+        {p.rating ? (
+          <span className="inline-flex items-center gap-1 rounded-full bg-butter px-2 py-1 text-butter-ink">
+            <Star className="size-3 fill-current" /> {p.rating}
+          </span>
+        ) : null}
+        <span className="inline-flex items-center gap-1 rounded-full bg-sky px-2 py-1 text-sky-ink">
+          <Navigation className="size-3" /> {pick.distanceKm.toFixed(1)} km
+        </span>
+        {p.priceLevel ? <span className="rounded-full bg-mint px-2 py-1 text-mint-ink">{"$".repeat(p.priceLevel)}</span> : null}
+        {p.closesLate ? <span className="rounded-full bg-lilac px-2 py-1 text-lilac-ink">🌙 Late</span> : null}
+      </div>
+      <div className="mt-auto flex gap-2">
+        {!accepted ? (
+          <Button variant="outline" size="sm" onClick={onNope} className="flex-1">
+            <ThumbsDown className="size-4" /> Nope
+          </Button>
+        ) : null}
+        <Button size="sm" onClick={onGo} className="flex-1" variant={accepted ? "dark" : "primary"}>
+          {accepted ? (
+            <>
+              <Check className="size-4" /> Order / book
+            </>
+          ) : (
+            "Let's go!"
+          )}
+        </Button>
+      </div>
+    </Card>
+  );
+}
+
+/** Closes the learning loop: past "Let's go" picks that haven't been rated yet. */
+function RateRecent() {
+  const { me, toast } = useApp();
+  const [visits, setVisits] = useState<Visit[]>([]);
+  const load = useCallback(async () => {
+    const from = new Date(Date.now() - 21 * 86400_000).toISOString();
+    const { visits } = await api<{ visits: Visit[] }>(`/api/visits?from=${encodeURIComponent(from)}&to=${encodeURIComponent(new Date().toISOString())}`);
+    setVisits(visits.filter((v) => v.status === "planned" && Date.now() - new Date(v.date).getTime() > 45 * 60000).slice(-3).reverse());
+  }, []);
+  useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- fetch on mount; state is set after the await
+    load().catch(() => {});
+  }, [load]);
+  const profiles = useMemo(() => Object.fromEntries(me.profiles.map((p) => [p.id, p])), [me.profiles]);
+
+  if (!visits.length) return null;
+  const rate = async (v: Visit, pid: string, stars: number) => {
+    await api(`/api/visits/${v.id}`, { method: "PATCH", body: { ratings: { [pid]: stars } } });
+    toast("Thanks! Taste profile updated ✨");
+    load();
+  };
+  const skip = async (v: Visit) => {
+    await api(`/api/visits/${v.id}`, { method: "PATCH", body: { status: "skipped" } });
+    load();
+  };
+  return (
+    <Card className="p-5">
+      <h3 className="text-lg font-bold">How was it? 🍽️</h3>
+      <p className="mb-3 text-sm text-muted">Rate your recent picks so Grubly gets smarter.</p>
+      <div className="space-y-3">
+        {visits.map((v) => (
+          <div key={v.id} className="rounded-2xl bg-cream p-3">
+            <div className="flex items-center justify-between gap-2">
+              <div className="min-w-0">
+                <div className="truncate font-bold">{v.placeName}</div>
+                <div className="text-xs text-muted">{new Date(v.date).toLocaleDateString([], { weekday: "short", month: "short", day: "numeric" })}</div>
+              </div>
+              <button onClick={() => skip(v)} className="text-xs font-semibold text-muted hover:text-ink cursor-pointer">
+                Didn&apos;t go
+              </button>
+            </div>
+            <div className="mt-2 space-y-1">
+              {v.profileIds.map((pid) =>
+                profiles[pid] ? (
+                  <div key={pid} className="flex items-center justify-between">
+                    <span className="flex items-center gap-1.5 text-sm font-semibold">
+                      <Avatar emoji={profiles[pid].emoji} color={profiles[pid].color} size={22} /> {profiles[pid].name}
+                    </span>
+                    <Stars value={v.ratings[pid] ?? 0} onChange={(n) => rate(v, pid, n)} size={18} />
+                  </div>
+                ) : null,
+              )}
+            </div>
+          </div>
+        ))}
+      </div>
+    </Card>
+  );
+}

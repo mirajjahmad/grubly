@@ -74,6 +74,10 @@ npm run dev
 
 Without keys it runs in **demo mode** (fictional restaurants, engine-only picks).
 
+## Database changes
+
+Locally, `npm run db:push` syncs `grubly.db` straight from `src/db/schema.ts`. For production, after changing the schema run `npm run db:generate -- --name <what-changed>` and commit the new file in `drizzle/`; every Vercel deploy runs `npm run db:migrate` before building, so the live database updates itself.
+
 ## Deploying (Vercel + Turso)
 
 1. `turso db create grubly` → set `DATABASE_URL` and `DATABASE_AUTH_TOKEN`; run `npm run db:push` against it.

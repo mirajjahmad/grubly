@@ -129,13 +129,6 @@ export default function AccountPage() {
           <NotificationSettings />
         </Card>
 
-        <Card className="space-y-3 p-6">
-          <SectionTitle title="Integrations" hint="Set on the server by whoever runs this Grubly." />
-          <Status on={me.features.places} label="Google Places" hint="Real restaurants, hours & photos" />
-          <Status on={me.features.claude} label="Claude agents" hint="Curator + Memory agents" />
-          <Status on={me.features.push} label="Push notifications" hint="Meal nudges and group-spin invites" />
-        </Card>
-
         <div className="flex flex-wrap items-center justify-between gap-3 px-1">
           <Button variant="dark" onClick={logout}>
             <LogOut className="size-4" /> Log out
@@ -176,15 +169,6 @@ function Row({ icon, title, hint, action }: { icon: React.ReactNode; title: stri
   );
 }
 
-function Status({ on, label, hint }: { on: boolean; label: string; hint: string }) {
-  return (
-    <div className="flex items-center gap-3 rounded-2xl bg-cream px-3 py-2.5 text-sm">
-      <span className={cx("size-2.5 shrink-0 rounded-full", on ? "bg-mint-ink" : "bg-muted/40")} />
-      <span className="font-semibold">{label}</span>
-      <span className="text-xs text-muted">{on ? hint : "off"}</span>
-    </div>
-  );
-}
 
 function useAction() {
   const [busy, setBusy] = useState(false);

@@ -1,5 +1,6 @@
 import "server-only";
 import { CUISINES, cuisinesFromTypes } from "./cuisines";
+import { kindFromPrimaryType } from "./place-kinds";
 import type { Place } from "./types";
 
 const KEY = () => process.env.GOOGLE_PLACES_API_KEY;
@@ -87,6 +88,8 @@ function closesLate(g: GPlace): boolean {
 function toPlace(g: GPlace): Place | null {
   if (!g.location || !g.displayName) return null;
   if (g.businessStatus && g.businessStatus !== "OPERATIONAL") return null;
+  const kind = kindFromPrimaryType(g.primaryType, g.types);
+  if (!kind) return null; // grocery stores, gas stations, convenience stores, hotels...
   const types = [g.primaryType ?? "", ...(g.types ?? [])];
   const cuisines = cuisinesFromTypes(types);
   return {
@@ -94,6 +97,7 @@ function toPlace(g: GPlace): Place | null {
     name: g.displayName.text,
     cuisines,
     primaryLabel: g.primaryTypeDisplayName?.text ?? "Restaurant",
+    kind,
     rating: g.rating ?? null,
     ratingCount: g.userRatingCount ?? null,
     priceLevel: g.priceLevel ? (PRICE[g.priceLevel] ?? null) : null,

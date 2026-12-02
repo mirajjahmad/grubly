@@ -19,6 +19,7 @@ const Body = z.object({
       surprise: z.number().min(0).max(1),
       shortlistSize: z.number().int().min(1).max(3),
       openNowOnly: z.boolean(),
+      placeKinds: z.array(z.enum(["restaurant", "fast_food", "dessert", "cafe", "drinks", "bar"])).min(1, "Pick at least one kind of place"),
     })
     .partial()
     .optional(),

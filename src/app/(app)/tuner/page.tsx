@@ -3,6 +3,7 @@
 import { Pencil, Plus, Trash2 } from "lucide-react";
 import { useEffect, useState } from "react";
 import { useApp } from "@/components/AppProvider";
+import { KindPicker } from "@/components/KindPicker";
 import { Button, Card, Chip, cx, Dial, Modal, Segmented, SectionTitle, Toggle } from "@/components/ui";
 import { api } from "@/lib/client";
 import { CUISINES } from "@/lib/cuisines";
@@ -90,6 +91,10 @@ export default function TunerPage() {
           <Dial label="Familiar ↔ New" value={dials.adventure} onChange={(v) => set("adventure", v)} left="🏠 Our regulars" right="🧭 Somewhere new" />
           <Dial label="Light ↔ Indulgent" value={dials.indulgence} onChange={(v) => set("indulgence", v)} left="🥗 Keep it light" right="🍟 Go all in" />
           <Dial label="Predictable ↔ Chaos" value={dials.surprise} onChange={(v) => set("surprise", v)} left="🎯 Best match" right="🎲 Surprise me" />
+          <div>
+            <div className="mb-2 font-semibold">What can be picked?</div>
+            <KindPicker value={dials.placeKinds} onChange={(v) => set("placeKinds", v)} />
+          </div>
           <Toggle checked={dials.openNowOnly} onChange={(v) => set("openNowOnly", v)} label="Only places open right now" />
         </Card>
 

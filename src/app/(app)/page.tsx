@@ -7,6 +7,7 @@ import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useApp } from "@/components/AppProvider";
 import { Burst } from "@/components/Burst";
+import { KindPicker } from "@/components/KindPicker";
 import { LocationModal, type Loc } from "@/components/LocationModal";
 import { OrderSheet } from "@/components/OrderSheet";
 import { SlotMachine, type ReelItem, type Slot } from "@/components/SlotMachine";
@@ -477,6 +478,10 @@ export default function SpinPage() {
                           { value: "3", label: "3" },
                         ]}
                       />
+                    </div>
+                    <div>
+                      <div className="mb-2 text-sm font-semibold">What can be picked?</div>
+                      <KindPicker compact value={dials.placeKinds} onChange={(v) => setDials((d) => ({ ...d, placeKinds: v }))} />
                     </div>
                     <div>
                       <div className="mb-2 text-sm font-semibold">Budget</div>

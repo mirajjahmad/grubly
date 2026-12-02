@@ -1,5 +1,6 @@
 import "server-only";
 import { z } from "zod";
+import { DEFAULT_PLACE_KINDS } from "./place-kinds";
 import { db, schema } from "@/db";
 import { curate, hasClaude } from "./agents";
 import { cuisineEmoji, CUISINE_BY_KEY } from "./cuisines";
@@ -31,6 +32,7 @@ export const SpinInput = z.object({
     surprise: z.number(),
     shortlistSize: z.number().int().min(1).max(3),
     openNowOnly: z.boolean(),
+    placeKinds: z.array(z.enum(["restaurant", "fast_food", "dessert", "cafe", "drinks", "bar"])).min(1, "Pick at least one kind of place").default(DEFAULT_PLACE_KINDS),
   }),
   lat: z.number(),
   lng: z.number(),

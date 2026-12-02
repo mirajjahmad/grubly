@@ -1,3 +1,5 @@
+import { DEFAULT_PLACE_KINDS, type PlaceKind } from "./place-kinds";
+
 // Shared types used by both server and client code.
 
 export type DiningMode = "delivery" | "pickup" | "dinein";
@@ -61,6 +63,7 @@ export interface Dials {
   surprise: number; // 0..1 randomness
   shortlistSize: number; // 1..3
   openNowOnly: boolean;
+  placeKinds: PlaceKind[]; // which kinds of places can be picked
 }
 
 export const DEFAULT_DIALS: Dials = {
@@ -72,6 +75,7 @@ export const DEFAULT_DIALS: Dials = {
   surprise: 0.3,
   shortlistSize: 3,
   openNowOnly: true,
+  placeKinds: DEFAULT_PLACE_KINDS,
 };
 
 export interface Place {
@@ -79,6 +83,7 @@ export interface Place {
   name: string;
   cuisines: string[]; // cuisine keys
   primaryLabel: string; // human label e.g. "Sushi restaurant"
+  kind?: PlaceKind; // missing on places cached before kinds existed -> treated as restaurant
   rating: number | null;
   ratingCount: number | null;
   priceLevel: number | null; // 1..4

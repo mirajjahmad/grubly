@@ -8,6 +8,7 @@
 
 import { CUISINE_BY_KEY } from "./cuisines";
 import { parseCraving } from "./cravings";
+import { DEFAULT_PLACE_KINDS } from "./place-kinds";
 import type { Baseline, Dials, DiningMode, Mood, Place, Profile, TimeBucket, Visit, Weights } from "./types";
 
 export function timeBucket(hour: number): TimeBucket {
@@ -89,6 +90,8 @@ export function profileScore(profile: Profile, features: Record<string, number>,
 
 /** Hard rules: places that should never be shown for this party/mode. */
 export function isAllowed(p: Place, party: Profile[], mode: DiningMode, dials: Dials): boolean {
+  const kinds = dials.placeKinds?.length ? dials.placeKinds : DEFAULT_PLACE_KINDS;
+  if (!kinds.includes(p.kind ?? "restaurant")) return false;
   if (dials.openNowOnly && p.openNow === false) return false;
   if (mode === "delivery" && p.delivery === false) return false;
   if (mode === "dinein" && p.dineIn === false) return false;
@@ -152,6 +155,8 @@ export function scorePlaces(input: ScoreInput): Scored[] {
 
     // Shared signals.
     if (place.rating) s += (place.rating - 4.1) * 1.6;
+    // Unreviewed Google listings are often junk or mislabeled; let them through, but sink them.
+    else if (!place.demo && !place.id.startsWith("manual-")) s -= 1.5;
     if (place.ratingCount) s += Math.min(0.6, Math.log10(place.ratingCount) * 0.2);
     s -= distanceKm * 0.18;
     for (const mood of activeMoods) for (const [f, b] of Object.entries(mood.boosts)) s += (features[f] ?? 0) * b;

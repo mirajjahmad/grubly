@@ -47,6 +47,7 @@ export function demoPlaces(lat: number, lng: number): Place[] {
       name,
       cuisines,
       primaryLabel: label,
+      kind: cuisines.includes("dessert") ? "dessert" : cuisines.includes("cafe") ? "cafe" : cuisines.includes("bubble_tea") ? "drinks" : cuisines.includes("fast_food") ? "fast_food" : "restaurant",
       rating,
       ratingCount: 80 + ((i * 131) % 900),
       priceLevel: price,

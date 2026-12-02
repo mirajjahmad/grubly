@@ -1,16 +1,11 @@
 import "server-only";
-import { and, desc, eq, gte } from "drizzle-orm";
+import { and, desc, eq, inArray, or } from "drizzle-orm";
 import { db, schema } from "@/db";
-import { DEFAULT_DIALS, type Baseline, type Dials, type Mood, type Place, type Profile, type Visit } from "./types";
-import { HttpError } from "./auth";
+import type { UserSettings } from "@/db/schema";
+import { HttpError, type User } from "./auth";
+import { DEFAULT_DIALS, type Baseline, type Crew, type Dials, type Friend, type Mood, type Place, type Profile, type Visit } from "./types";
 
 export const newId = () => crypto.randomUUID();
-
-export function inviteCode() {
-  const alphabet = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
-  const bytes = crypto.getRandomValues(new Uint8Array(6));
-  return Array.from(bytes, (b) => alphabet[b % alphabet.length]).join("");
-}
 
 export const DEFAULT_BASELINE: Baseline = {
   loves: [],
@@ -74,21 +69,29 @@ export const DEFAULT_MOODS: Omit<Mood, "id">[] = [
   },
 ];
 
-export async function createHousehold(name: string) {
-  const id = newId();
-  await db.insert(schema.households).values({ id, name, inviteCode: inviteCode(), dials: DEFAULT_DIALS });
-  await db.insert(schema.moods).values(DEFAULT_MOODS.map((m) => ({ ...m, id: newId(), householdId: id })));
-  return id;
+export function defaultSettings(): UserSettings {
+  return { address: null, lat: null, lng: null, dials: DEFAULT_DIALS };
 }
 
-export async function createProfile(householdId: string, name: string, userId: string | null) {
-  const existing = await db.select({ id: schema.profiles.id }).from(schema.profiles).where(eq(schema.profiles.householdId, householdId));
+export function settingsOf(user: User): UserSettings & { dials: Dials } {
+  const s = user.settings ?? defaultSettings();
+  return { ...defaultSettings(), ...s, dials: { ...DEFAULT_DIALS, ...(s.dials ?? {}) } };
+}
+
+/** New account: their own profile plus the starter moods. */
+export async function bootstrapUser(userId: string, name: string) {
+  await createProfile({ ownerUserId: userId, userId, name });
+  await db.insert(schema.moods).values(DEFAULT_MOODS.map((m) => ({ ...m, id: newId(), ownerUserId: userId })));
+}
+
+export async function createProfile(args: { ownerUserId: string; userId: string | null; name: string }) {
+  const existing = await db.select({ id: schema.profiles.id }).from(schema.profiles).where(eq(schema.profiles.ownerUserId, args.ownerUserId));
   const id = newId();
   await db.insert(schema.profiles).values({
     id,
-    householdId,
-    userId,
-    name,
+    ownerUserId: args.ownerUserId,
+    userId: args.userId,
+    name: args.name,
     emoji: ["😋", "🤤", "🦊", "🐻", "🐼", "🐸"][existing.length % 6],
     color: PROFILE_COLORS[existing.length % PROFILE_COLORS.length],
     baseline: DEFAULT_BASELINE,
@@ -99,10 +102,32 @@ export async function createProfile(householdId: string, name: string, userId: s
   return id;
 }
 
-export function toProfile(row: typeof schema.profiles.$inferSelect): Profile {
+type ProfileRow = typeof schema.profiles.$inferSelect;
+
+function toProfile(row: ProfileRow, viewerId: string, relation: Profile["relation"]): Profile {
+  const editable = row.userId === viewerId || (row.userId == null && row.ownerUserId === viewerId);
   return {
     id: row.id,
-    householdId: row.householdId,
+    ownerUserId: row.ownerUserId,
+    userId: row.userId,
+    name: row.name,
+    emoji: row.emoji,
+    color: row.color,
+    baseline: { ...DEFAULT_BASELINE, ...row.baseline },
+    // Other people's learned weights and private notes stay private.
+    weights: editable || relation === "friend" || relation === "crew" ? (row.weights ?? {}) : {},
+    notes: editable ? (row.notes ?? []) : [],
+    onboarded: row.onboarded,
+    relation,
+    editable,
+  };
+}
+
+/** Server-side: the profile with full weights/notes (for scoring and learning). */
+export function rawProfile(row: ProfileRow): Profile {
+  return {
+    id: row.id,
+    ownerUserId: row.ownerUserId,
     userId: row.userId,
     name: row.name,
     emoji: row.emoji,
@@ -111,31 +136,115 @@ export function toProfile(row: typeof schema.profiles.$inferSelect): Profile {
     weights: row.weights ?? {},
     notes: row.notes ?? [],
     onboarded: row.onboarded,
+    relation: "crew",
+    editable: false,
   };
 }
 
-export async function getProfiles(householdId: string): Promise<Profile[]> {
-  const rows = await db.select().from(schema.profiles).where(eq(schema.profiles.householdId, householdId)).orderBy(schema.profiles.createdAt);
-  return rows.map(toProfile);
+export async function friendUserIds(userId: string) {
+  const rows = await db
+    .select()
+    .from(schema.friendships)
+    .where(or(eq(schema.friendships.userA, userId), eq(schema.friendships.userB, userId)));
+  return rows.map((r) => (r.userA === userId ? r.userB : r.userA));
 }
 
-export async function getProfile(householdId: string, id: string): Promise<Profile> {
-  const row = await db.query.profiles.findFirst({
-    where: and(eq(schema.profiles.id, id), eq(schema.profiles.householdId, householdId)),
-  });
-  if (!row) throw new HttpError(404, "Profile not found");
-  return toProfile(row);
+export async function areFriends(a: string, b: string) {
+  const [userA, userB] = [a, b].sort();
+  return !!(await db.query.friendships.findFirst({ where: and(eq(schema.friendships.userA, userA), eq(schema.friendships.userB, userB)) }));
 }
 
-export async function getMoods(householdId: string): Promise<Mood[]> {
-  const rows = await db.select().from(schema.moods).where(eq(schema.moods.householdId, householdId)).orderBy(schema.moods.createdAt);
+export async function addFriendship(a: string, b: string) {
+  if (a === b) return;
+  const [userA, userB] = [a, b].sort();
+  await db.insert(schema.friendships).values({ userA, userB }).onConflictDoNothing();
+}
+
+/** Crews the user belongs to (their own profile is a member). */
+export async function myCrews(userId: string, myProfileId: string): Promise<Crew[]> {
+  const mine = await db.select({ crewId: schema.crewMembers.crewId }).from(schema.crewMembers).where(eq(schema.crewMembers.profileId, myProfileId));
+  const ids = mine.map((m) => m.crewId);
+  if (!ids.length) return [];
+  const [crews, members] = await Promise.all([
+    db.select().from(schema.crews).where(inArray(schema.crews.id, ids)).orderBy(schema.crews.createdAt),
+    db.select().from(schema.crewMembers).where(inArray(schema.crewMembers.crewId, ids)).orderBy(schema.crewMembers.createdAt),
+  ]);
+  return crews.map((c) => ({
+    id: c.id,
+    name: c.name,
+    emoji: c.emoji,
+    ownerUserId: c.ownerUserId,
+    isOwner: c.ownerUserId === userId,
+    memberProfileIds: members.filter((m) => m.crewId === c.id).map((m) => m.profileId),
+  }));
+}
+
+export async function myProfileRow(userId: string) {
+  const row = await db.query.profiles.findFirst({ where: eq(schema.profiles.userId, userId) });
+  if (!row) throw new HttpError(500, "Your profile is missing");
+  return row;
+}
+
+export interface People {
+  me: Profile;
+  profiles: Profile[]; // everyone you can spin with: you, your guests, friends, crewmates
+  crews: Crew[];
+  friends: Friend[];
+}
+
+/** Everything about the people around this user, with access already applied. */
+export async function people(userId: string): Promise<People> {
+  const meRow = await myProfileRow(userId);
+  const [crews, friendIds, owned] = await Promise.all([
+    myCrews(userId, meRow.id),
+    friendUserIds(userId),
+    db.select().from(schema.profiles).where(eq(schema.profiles.ownerUserId, userId)),
+  ]);
+  const guests = owned.filter((r) => r.userId == null);
+  const friendRows = friendIds.length ? await db.select().from(schema.profiles).where(inArray(schema.profiles.userId, friendIds)) : [];
+  const crewProfileIds = [...new Set(crews.flatMap((c) => c.memberProfileIds))];
+  const known = new Set([meRow.id, ...guests.map((g) => g.id), ...friendRows.map((f) => f.id)]);
+  const crewRows = crewProfileIds.filter((id) => !known.has(id)).length
+    ? await db.select().from(schema.profiles).where(inArray(schema.profiles.id, crewProfileIds.filter((id) => !known.has(id))))
+    : [];
+
+  const me = toProfile(meRow, userId, "me");
+  const profiles = [
+    me,
+    ...guests.map((r) => toProfile(r, userId, "guest")),
+    ...friendRows.map((r) => toProfile(r, userId, "friend")),
+    ...crewRows.map((r) => toProfile(r, userId, "crew")),
+  ];
+  const friends: Friend[] = friendRows.map((r) => ({ userId: r.userId!, profileId: r.id, name: r.name, emoji: r.emoji, color: r.color }));
+  return { me, profiles, crews, friends };
+}
+
+/** Throws unless every id is a profile this user may spin with. Returns full rows. */
+export async function usableProfiles(userId: string, ids: string[]): Promise<Profile[]> {
+  const p = await people(userId);
+  const allowed = new Set(p.profiles.map((x) => x.id));
+  const bad = ids.filter((id) => !allowed.has(id));
+  if (bad.length) throw new HttpError(403, "You can't spin with someone who isn't your friend or in your crew");
+  const rows = await db.select().from(schema.profiles).where(inArray(schema.profiles.id, ids));
+  return ids.map((id) => rawProfile(rows.find((r) => r.id === id)!));
+}
+
+/** A profile this user may edit (their own, or a guest they own). */
+export async function editableProfile(userId: string, id: string) {
+  const row = await db.query.profiles.findFirst({ where: eq(schema.profiles.id, id) });
+  if (!row || !(row.userId === userId || (row.userId == null && row.ownerUserId === userId))) throw new HttpError(404, "Profile not found");
+  return row;
+}
+
+/** Profiles whose calendar/taste this user manages: their own + their guests. */
+export async function ownedProfileIds(userId: string) {
+  const rows = await db.select({ id: schema.profiles.id, userId: schema.profiles.userId }).from(schema.profiles).where(eq(schema.profiles.ownerUserId, userId));
+  return rows.map((r) => r.id);
+}
+
+export async function getMoods(userId: string): Promise<Mood[]> {
+  const rows = await db.select().from(schema.moods).where(eq(schema.moods.ownerUserId, userId)).orderBy(schema.moods.createdAt);
   return rows.map((r) => ({ id: r.id, name: r.name, emoji: r.emoji, description: r.description, boosts: r.boosts, builtIn: r.builtIn }));
-}
-
-export async function getHousehold(householdId: string) {
-  const h = await db.query.households.findFirst({ where: eq(schema.households.id, householdId) });
-  if (!h) throw new HttpError(404, "Household not found");
-  return { ...h, dials: { ...DEFAULT_DIALS, ...(h.dials ?? {}) } as Dials };
 }
 
 export function toVisit(r: typeof schema.visits.$inferSelect): Visit {
@@ -154,14 +263,28 @@ export function toVisit(r: typeof schema.visits.$inferSelect): Visit {
   };
 }
 
-export async function getRecentVisits(householdId: string, days = 120): Promise<Visit[]> {
-  const since = new Date(Date.now() - days * 86400_000).toISOString();
-  const rows = await db
-    .select()
-    .from(schema.visits)
-    .where(and(eq(schema.visits.householdId, householdId), gte(schema.visits.date, since)))
-    .orderBy(desc(schema.visits.date));
-  return rows.map(toVisit);
+/** Visits involving any of the given profiles, newest first, optionally within [from, to). */
+export async function visitsFor(profileIds: string[], from?: string, to?: string): Promise<Visit[]> {
+  if (!profileIds.length) return [];
+  const links = await db.select({ visitId: schema.visitProfiles.visitId }).from(schema.visitProfiles).where(inArray(schema.visitProfiles.profileId, profileIds));
+  const ids = [...new Set(links.map((l) => l.visitId))];
+  if (!ids.length) return [];
+  const rows = await db.select().from(schema.visits).where(inArray(schema.visits.id, ids)).orderBy(desc(schema.visits.date));
+  return rows.filter((r) => (!from || r.date >= from) && (!to || r.date < to)).map(toVisit);
+}
+
+export async function insertVisit(v: typeof schema.visits.$inferInsert) {
+  await db.insert(schema.visits).values(v);
+  await db.insert(schema.visitProfiles).values(v.profileIds.map((profileId) => ({ visitId: v.id, profileId }))).onConflictDoNothing();
+}
+
+/** A visit this user may see (one of their profiles was there, or they created it). */
+export async function visibleVisit(userId: string, visitId: string) {
+  const v = await db.query.visits.findFirst({ where: eq(schema.visits.id, visitId) });
+  if (!v) throw new HttpError(404, "Visit not found");
+  const owned = await ownedProfileIds(userId);
+  if (v.createdByUserId !== userId && !v.profileIds.some((p) => owned.includes(p))) throw new HttpError(404, "Visit not found");
+  return { visit: v, owned };
 }
 
 export async function cachePlaces(places: Place[]) {

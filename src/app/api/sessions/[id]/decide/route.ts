@@ -8,8 +8,8 @@ export async function POST(req: Request, ctx: { params: Promise<{ id: string }> 
     const { id } = await ctx.params;
     const { placeId } = (await req.json()) as { placeId?: string };
     if (!placeId) throw new HttpError(400, "Which place?");
-    const r0 = await getSession(user.householdId, id);
+    const r0 = await getSession(user.id, id);
     if (r0.hostUserId !== user.id) throw new HttpError(403, "Only the person who started it can decide early");
-    return Response.json(toView(await decide({ householdId: user.householdId, id, placeId })));
+    return Response.json(toView(await decide({ id, placeId })));
   });
 }

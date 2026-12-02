@@ -10,7 +10,7 @@ export async function POST(req: Request) {
     const parsed = MoodBody.safeParse(await req.json());
     if (!parsed.success) throw new HttpError(400, parsed.error.issues[0]?.message ?? "Invalid mood");
     const id = newId();
-    await db.insert(schema.moods).values({ ...parsed.data, id, householdId: user.householdId, builtIn: false });
+    await db.insert(schema.moods).values({ ...parsed.data, id, ownerUserId: user.id, builtIn: false });
     return Response.json({ id });
   });
 }

@@ -47,12 +47,12 @@ export async function pushToUsers(userIds: string[], payload: PushPayload) {
 }
 
 /** Users with a login whose profile is in this party (plus whoever started it). */
-export async function usersForProfiles(householdId: string, profileIds: string[], alsoUserId?: string) {
+export async function usersForProfiles(profileIds: string[], alsoUserId?: string) {
   const rows = profileIds.length
     ? await db
         .select({ userId: schema.profiles.userId })
         .from(schema.profiles)
-        .where(and(eq(schema.profiles.householdId, householdId), inArray(schema.profiles.id, profileIds)))
+        .where(inArray(schema.profiles.id, profileIds))
     : [];
   const ids = rows.map((r) => r.userId).filter(Boolean) as string[];
   if (alsoUserId) ids.push(alsoUserId);
@@ -61,10 +61,9 @@ export async function usersForProfiles(householdId: string, profileIds: string[]
 
 export const NUDGE_DELAY_MIN = 60;
 
-export async function scheduleNudge(householdId: string, visitId: string, userIds: string[], when: Date) {
+export async function scheduleNudge(visitId: string, userIds: string[], when: Date) {
   await db.insert(schema.nudges).values({
     id: newId(),
-    householdId,
     visitId,
     userIds,
     sendAt: new Date(when.getTime() + NUDGE_DELAY_MIN * 60_000).toISOString(),

@@ -7,10 +7,10 @@ export async function POST(_req: Request, ctx: { params: Promise<{ id: string }>
   return handle(async () => {
     const user = await requireUser();
     const { id } = await ctx.params;
-    const r0 = await getSession(user.householdId, id);
+    const r0 = await getSession(user.id, id);
     if (r0.hostUserId !== user.id) throw new HttpError(403, "Only the person who started it can re-spin");
-    const r = await respin(user.householdId, id);
-    if (r.status === "spinning") after(() => runRound(user.householdId, id));
+    const r = await respin(id);
+    if (r.status === "spinning") after(() => runRound(id));
     return Response.json(toView(r));
   });
 }

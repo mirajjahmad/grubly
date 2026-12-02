@@ -41,13 +41,27 @@ Nudges are queued in the database and sent by `GET /api/cron/nudges`. Point any 
 
 Pick two or more people on the Spin tab and tap **📲 Vote on our phones**. Everyone gets a push and sees the same reels land on their own phone, then votes 👍/👎 on each pick. It locks in automatically when everyone has voted (most yeses, no vetoes). If everything gets vetoed, the host spins a fresh shortlist (already-shown places are excluded) or just picks one. Profiles without their own login are voted for by the host. Every vote also trains that person's taste profile.
 
+### Accounts, crews & friends
+
+- **Accounts:** email + password (10+ characters). Each account has its own taste profile, moods, Tuner settings and home base.
+- **Two-factor:** optional, turned on in **You → Security**. Choose how codes arrive: **authenticator app** (TOTP, recommended), **text message** (via Twilio Verify) or **email** (via Resend). Every method also gets 10 one-time recovery codes. Text/email codes expire after 10 minutes, allow 5 guesses and work once.
+- **Security:** sessions can be revoked ("Sign out others", password change and password reset all sign out other devices); login, 2FA and reset attempts are rate-limited; 2FA secrets are encrypted at rest with `AUTH_SECRET`.
+- **Email:** verification and password-reset links via [Resend](https://resend.com). In local dev without a key they're printed to the server console.
+- **Crews:** make as many as you like (date nights, roommates, work lunch…). Each has an invite link; anyone who opens it can sign up and join. Owners can rename, remove people or delete; anyone can leave. If the owner leaves, ownership passes on.
+- **Friends:** connect with a friend invite link (joining via a crew link also makes you friends with whoever invited you). Friends can be added to any of your crews, so the same person can be in several.
+- **Guests:** people without an account (e.g. a partner on your phone). You own and manage their tastes, and can add them to your crews.
+- **Privacy:** you can spin with yourself, your guests, friends and crewmates. Only you can edit your own profile or your guests'; learned notes and insights stay private to whoever manages that profile.
+
+Distances are shown in miles throughout.
+
 ## Tabs
 
 - **Spin**: who's eating, delivery/pickup/out, moods, a free-text craving, and the slot machine.
 - **Tuner**: default dials (budget, distance, familiar↔new, light↔indulgent, predictable↔chaos, how many options) and a mood builder.
 - **Calendar**: every meal, monthly stats, rate visits, log meals you didn't spin for.
 - **Taste**: edit survey answers, see what Grubly has learned, manage house rules & memories.
-- **Crew**: profiles, invite code (others sign up and join your crew), home address, integration status.
+- **People**: crews, friends, guests and invite links.
+- **You**: name, email, home base, two-factor, password, other devices, notifications, delete account.
 
 ## Running locally
 
@@ -63,7 +77,7 @@ Without keys it runs in **demo mode** (fictional restaurants, engine-only picks)
 ## Deploying (Vercel + Turso)
 
 1. `turso db create grubly` → set `DATABASE_URL` and `DATABASE_AUTH_TOKEN`; run `npm run db:push` against it.
-2. Set `AUTH_SECRET`, `GOOGLE_PLACES_API_KEY`, `ANTHROPIC_API_KEY` in Vercel.
+2. Set `AUTH_SECRET` (required), `APP_URL`, `GOOGLE_PLACES_API_KEY`, `ANTHROPIC_API_KEY`, `RESEND_API_KEY` and `EMAIL_FROM` in Vercel, plus `TWILIO_ACCOUNT_SID`, `TWILIO_AUTH_TOKEN` and `TWILIO_VERIFY_SERVICE_SID` for text-message codes.
 3. Set `NEXT_PUBLIC_VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `VAPID_SUBJECT` and `CRON_SECRET`, and point a cron at `/api/cron/nudges`.
 4. Deploy. On iPhone: open the site in Safari → Share → **Add to Home Screen**.
 

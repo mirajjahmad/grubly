@@ -32,7 +32,7 @@ export function LocationModal({
     setErr(null);
     try {
       const hit = await api<Loc>("/api/geocode", { body: { query: q } });
-      if (saveAsHome) await api("/api/household", { method: "PATCH", body: { address: hit.label, lat: hit.lat, lng: hit.lng } });
+      if (saveAsHome) await api("/api/account/settings", { method: "PATCH", body: { address: hit.label, lat: hit.lat, lng: hit.lng } });
       onPicked(hit, saveAsHome);
     } catch (e) {
       setErr(e instanceof Error ? e.message : "Couldn't find that");

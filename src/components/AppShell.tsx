@@ -1,6 +1,6 @@
 "use client";
 
-import { CalendarHeart, Dices, Heart, LogOut, SlidersHorizontal, Users } from "lucide-react";
+import { CalendarHeart, CircleUser, Dices, Heart, LogOut, MailWarning, SlidersHorizontal, Users, X } from "lucide-react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useCallback, useEffect, useState, type ReactNode } from "react";
@@ -10,13 +10,15 @@ import { GroupBanner } from "@/components/GroupBanner";
 import { registerSW } from "@/components/Notifications";
 import { cx, Toast } from "@/components/ui";
 import { api } from "@/lib/client";
+import { resendVerification } from "@/lib/verify-email";
 
 const NAV = [
   { href: "/", label: "Spin", icon: Dices },
   { href: "/tuner", label: "Tuner", icon: SlidersHorizontal },
   { href: "/calendar", label: "Calendar", icon: CalendarHeart },
   { href: "/taste", label: "Taste", icon: Heart },
-  { href: "/crew", label: "Crew", icon: Users },
+  { href: "/people", label: "People", icon: Users },
+  { href: "/account", label: "You", icon: CircleUser },
 ];
 
 export function AppShell({ children }: { children: ReactNode }) {
@@ -24,6 +26,7 @@ export function AppShell({ children }: { children: ReactNode }) {
   const pathname = usePathname();
   const router = useRouter();
   const [toastMsg, setToast] = useState<string | null>(null);
+  const [hideVerify, setHideVerify] = useState(false);
   const clearToast = useCallback(() => setToast(null), []);
   const doRefresh = useCallback(async () => {
     await refresh();
@@ -83,6 +86,26 @@ export function AppShell({ children }: { children: ReactNode }) {
 
         <main className="min-w-0 flex-1 px-4 pb-28 pt-4 sm:px-6 lg:py-6 lg:pl-2 lg:pr-8">
           <GroupBanner />
+          {!me.user.emailVerified && !hideVerify ? (
+            <div className="mx-auto mb-4 flex max-w-[1400px] items-center justify-between gap-3 rounded-2xl bg-sky px-4 py-3 text-sm text-sky-ink">
+              <span className="flex items-center gap-2">
+                <MailWarning className="size-4 shrink-0" /> Please confirm your email address. It&apos;s how you reset a forgotten password (separate from two-factor).
+              </span>
+              <span className="flex shrink-0 items-center gap-3">
+                <button
+                  className="font-semibold hover:underline cursor-pointer"
+                  onClick={async () => {
+                    setToast(await resendVerification());
+                  }}
+                >
+                  Resend
+                </button>
+                <button onClick={() => setHideVerify(true)} aria-label="Dismiss" className="cursor-pointer">
+                  <X className="size-4" />
+                </button>
+              </span>
+            </div>
+          ) : null}
           {children}
         </main>
 

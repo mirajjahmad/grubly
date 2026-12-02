@@ -17,7 +17,7 @@ interface Insight {
 export default function TastePage() {
   const { me } = useApp();
   const [pid, setPid] = useState(me.myProfileId ?? me.profiles[0]?.id);
-  const profile = me.profiles.find((p) => p.id === pid) ?? me.profiles[0];
+  const profile = me.profiles.find((p) => p.id === pid && p.editable) ?? me.profiles.find((p) => p.relation === "me")!;
   // Keyed so switching profiles starts from that profile's saved baseline.
   return <TasteProfile key={profile.id} profile={profile} onSwitch={setPid} />;
 }
@@ -77,9 +77,9 @@ function TasteProfile({ profile, onSwitch }: { profile: Profile; onSwitch: (id: 
           <h1 className="text-3xl font-extrabold sm:text-4xl">Taste profile 💛</h1>
           <p className="mt-1 text-muted">Your baseline, plus everything Grubly has picked up along the way.</p>
         </div>
-        {me.profiles.length > 1 ? (
+        {me.profiles.filter((p) => p.editable).length > 1 ? (
           <div className="flex flex-wrap gap-2">
-            {me.profiles.map((p) => (
+            {me.profiles.filter((p) => p.editable).map((p) => (
               <Chip key={p.id} tone="ink" active={p.id === profile.id} onClick={() => setPid(p.id)}>
                 <Avatar emoji={p.emoji} color={p.color} size={24} /> {p.name}
               </Chip>

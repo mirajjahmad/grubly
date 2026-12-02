@@ -235,7 +235,11 @@ function VisitModal({ visit, onClose, onChanged }: { visit: Visit | null; onClos
               <span className="flex items-center gap-2 font-semibold">
                 <Avatar emoji={p.emoji} color={p.color} size={26} /> {p.name}
               </span>
-              <Stars value={ratings[pid] ?? 0} onChange={(n) => setRatings({ ...ratings, [pid]: n })} />
+              {p.editable ? (
+                <Stars value={ratings[pid] ?? 0} onChange={(n) => setRatings({ ...ratings, [pid]: n })} />
+              ) : (
+                <Stars value={ratings[pid] ?? 0} />
+              )}
             </div>
           );
         })}
@@ -340,7 +344,7 @@ function LogModal({ open, date, onClose, onSaved }: { open: boolean; date: Date;
                   <input type="checkbox" className="size-4 accent-tangerine" checked={who.includes(p.id)} onChange={() => setWho((w) => (w.includes(p.id) ? w.filter((x) => x !== p.id) : [...w, p.id]))} />
                   <Avatar emoji={p.emoji} color={p.color} size={24} /> {p.name}
                 </label>
-                {who.includes(p.id) ? <Stars value={ratings[p.id] ?? 0} onChange={(n) => setRatings({ ...ratings, [p.id]: n })} size={18} /> : null}
+                {who.includes(p.id) && p.editable ? <Stars value={ratings[p.id] ?? 0} onChange={(n) => setRatings({ ...ratings, [p.id]: n })} size={18} /> : null}
               </div>
             ))}
           </div>

@@ -15,6 +15,7 @@ import { Avatar, Button, Card, Chip, cx, Segmented, Stars } from "@/components/u
 import { VetoSheet } from "@/components/VetoSheet";
 import { api, greeting } from "@/lib/client";
 import { parseCraving } from "@/lib/cravings";
+import { fmtMi, MAX_MI, miToKm, sliderMi } from "@/lib/units";
 import type { Dials, DiningMode, Pick, SpinEvent, Visit } from "@/lib/types";
 
 type Stage = "scout" | "taste" | "curate" | "done";
@@ -28,7 +29,7 @@ const MIN_SPIN_MS = 1500;
 const LS = "grubly:spin-prefs";
 
 export default function SpinPage() {
-  const { me, toast } = useApp();
+  const { me, toast, refresh } = useApp();
   const mine = me.profiles.find((p) => p.id === me.myProfileId) ?? me.profiles[0];
 
   // ---- Spin settings (remembered per device) ----
@@ -39,18 +40,21 @@ export default function SpinPage() {
       return null;
     }
   });
-  const [party, setParty] = useState<string[]>(() => {
-    const valid = (saved?.party ?? []).filter((id) => me.profiles.some((p) => p.id === id));
-    return valid.length ? valid : mine ? [mine.id] : [];
-  });
+  const [rawParty, setParty] = useState<string[]>(() => saved?.party ?? []);
+  // Only ever spin with people who still exist for you (someone may have left a crew,
+  // unfriended you, or the page may be older than your account). Falls back to just you.
+  const party = useMemo(() => {
+    const valid = rawParty.filter((id) => me.profiles.some((p) => p.id === id));
+    return valid.length ? valid : [me.myProfileId];
+  }, [rawParty, me.profiles, me.myProfileId]);
   const [mode, setMode] = useState<DiningMode>(saved?.mode ?? mine?.baseline.favoriteModes[0] ?? "delivery");
   const [moodIds, setMoodIds] = useState<string[]>([]);
   const [craving, setCraving] = useState("");
   const cravingParse = useMemo(() => parseCraving(craving), [craving]);
-  const [dials, setDials] = useState<Dials>(me.household.dials);
+  const [dials, setDials] = useState<Dials>(me.settings.dials);
   const [showMore, setShowMore] = useState(false);
   const [loc, setLoc] = useState<Loc | null>(
-    me.household.lat != null && me.household.lng != null ? { lat: me.household.lat, lng: me.household.lng, label: me.household.address ?? "Home" } : null,
+    me.settings.lat != null && me.settings.lng != null ? { lat: me.settings.lat, lng: me.settings.lng, label: me.settings.address ?? "Home" } : null,
   );
   const [locOpen, setLocOpen] = useState(false);
 
@@ -59,7 +63,7 @@ export default function SpinPage() {
   }, [party, mode]);
 
   // ---- Spin state ----
-  const [slots, setSlots] = useState<Slot[]>(() => Array.from({ length: me.household.dials.shortlistSize }, () => ({ phase: "idle", pick: null, spinId: null })));
+  const [slots, setSlots] = useState<Slot[]>(() => Array.from({ length: me.settings.dials.shortlistSize }, () => ({ phase: "idle", pick: null, spinId: null })));
   const [pool, setPool] = useState<ReelItem[]>([]);
   const [stage, setStage] = useState<Stage | null>(null);
   const [status, setStatus] = useState<string>("");
@@ -144,12 +148,17 @@ export default function SpinPage() {
         }
         return true;
       } catch (e) {
-        toast(e instanceof Error ? e.message : "Spin failed");
+        const msg = e instanceof Error ? e.message : "Spin failed";
+        if (/can't spin with someone/i.test(msg)) {
+          // Our list of people is out of date: reload it (stale picks drop out automatically).
+          await refresh();
+          toast("Your people list changed, so it's refreshed. Spin again!");
+        } else toast(msg);
         setStage(null);
         return false;
       }
     },
-    [loc, buildInput, toast],
+    [loc, buildInput, toast, refresh],
   );
 
   // Remote Together mode: everyone in the party votes from their own phone.
@@ -160,7 +169,7 @@ export default function SpinPage() {
     if (!loc) return setLocOpen(true);
     setStarting(true);
     try {
-      const { id } = await api<{ id: string }>("/api/sessions", { body: buildInput(loc, dials.shortlistSize, []) });
+      const { id } = await api<{ id: string }>("/api/sessions", { body: { ...buildInput(loc, dials.shortlistSize, []), crewId: activeCrew?.id ?? null } });
       router.push(`/together/${id}`);
     } catch (e) {
       toast(e instanceof Error ? e.message : "Couldn't start a group spin");
@@ -237,7 +246,19 @@ export default function SpinPage() {
     respinSlot(i);
   };
 
-  const toggleParty = (id: string) => setParty((p) => (p.includes(id) ? (p.length > 1 ? p.filter((x) => x !== id) : p) : [...p, id]));
+  // A crew chip selects exactly that crew's members; tapping it again goes back to just you.
+  const activeCrew = me.crews.find((c) => {
+    const ids = c.memberProfileIds.filter((id) => me.profiles.some((p) => p.id === id));
+    return ids.length === party.length && ids.every((id) => party.includes(id));
+  });
+  const pickCrew = (crewId: string) => {
+    const c = me.crews.find((x) => x.id === crewId);
+    if (!c) return;
+    if (activeCrew?.id === crewId) return setParty([me.myProfileId]);
+    const ids = c.memberProfileIds.filter((id) => me.profiles.some((p) => p.id === id));
+    if (ids.length) setParty(ids);
+  };
+  const toggleParty = (id: string) => setParty(party.includes(id) ? (party.length > 1 ? party.filter((x) => x !== id) : party) : [...party, id]);
   const toggleMood = (id: string) => setMoodIds((m) => (m.includes(id) ? m.filter((x) => x !== id) : [...m, id]));
   const setCount = (n: number) => {
     setDials((d) => ({ ...d, shortlistSize: n }));
@@ -375,21 +396,36 @@ export default function SpinPage() {
         <aside className="space-y-4 xl:col-span-4">
           <Card className="p-5">
             <h3 className="mb-3 text-lg font-bold">Who&apos;s eating?</h3>
+            {me.crews.length ? (
+              <div className="no-scrollbar -mx-1 mb-2 flex gap-2 overflow-x-auto px-1 pb-1">
+                {me.crews.map((c) => {
+                  const ids = c.memberProfileIds.filter((id) => me.profiles.some((p) => p.id === id));
+                  const active = activeCrew?.id === c.id;
+                  return (
+                    <Chip key={c.id} active={active} tone="lilac" onClick={() => pickCrew(c.id)} title={`Everyone in ${c.name}`}>
+                      <span>{c.emoji}</span>
+                      {c.name}
+                      <span className="text-xs opacity-60">{ids.length}</span>
+                    </Chip>
+                  );
+                })}
+              </div>
+            ) : null}
             <div className="flex flex-wrap gap-2">
               {me.profiles.map((p) => (
                 <Chip key={p.id} active={party.includes(p.id)} tone="ink" onClick={() => toggleParty(p.id)}>
                   <Avatar emoji={p.emoji} color={p.color} size={24} />
-                  {p.name}
+                  {p.relation === "me" ? "Me" : p.name}
                 </Chip>
               ))}
-              <Link href="/crew" className="inline-flex h-10 items-center rounded-full border border-dashed border-line px-4 text-sm font-semibold text-muted hover:text-ink">
-                + Add
+              <Link href="/people" className="inline-flex h-10 items-center rounded-full border border-dashed border-line px-4 text-sm font-semibold text-muted hover:text-ink">
+                + Add people
               </Link>
             </div>
             {together ? (
               <p className="mt-2 text-xs text-muted">
                 Together mode finds places everyone will be happy with, not just the average.
-                {othersWithLogins.length ? " Tap “Vote on our phones” to let everyone vote from their own phone." : " Invite them from Crew so they can vote from their own phone."}
+                {othersWithLogins.length ? " Tap “Vote on our phones” to let everyone vote from their own phone." : " Invite them from People so they can vote from their own phone."}
               </p>
             ) : null}
 
@@ -505,17 +541,17 @@ export default function SpinPage() {
                     <label className="block">
                       <div className="mb-2 flex justify-between text-sm font-semibold">
                         <span>Max distance</span>
-                        <span className="text-tangerine-dark">{dials.maxDistanceKm} km</span>
+                        <span className="text-tangerine-dark">{sliderMi(dials.maxDistanceKm)} mi</span>
                       </div>
                       <input
                         type="range"
                         className="dial w-full"
                         min={1}
-                        max={25}
+                        max={MAX_MI}
                         step={1}
-                        value={dials.maxDistanceKm}
-                        style={{ ["--fill" as string]: `${((dials.maxDistanceKm - 1) / 24) * 100}%` }}
-                        onChange={(e) => setDials((d) => ({ ...d, maxDistanceKm: Number(e.target.value) }))}
+                        value={sliderMi(dials.maxDistanceKm)}
+                        style={{ ["--fill" as string]: `${((sliderMi(dials.maxDistanceKm) - 1) / (MAX_MI - 1)) * 100}%` }}
+                        onChange={(e) => setDials((d) => ({ ...d, maxDistanceKm: miToKm(Number(e.target.value)) }))}
                       />
                     </label>
                     <p className="text-xs text-muted">
@@ -580,7 +616,7 @@ function PickCard({ pick, accepted, onGo, onNope }: { pick: Pick; accepted: bool
           </span>
         ) : null}
         <span className="inline-flex items-center gap-1 rounded-full bg-sky px-2 py-1 text-sky-ink">
-          <Navigation className="size-3" /> {pick.distanceKm.toFixed(1)} km
+          <Navigation className="size-3" /> {fmtMi(pick.distanceKm)}
         </span>
         {p.priceLevel ? <span className="rounded-full bg-mint px-2 py-1 text-mint-ink">{"$".repeat(p.priceLevel)}</span> : null}
         {p.closesLate ? <span className="rounded-full bg-lilac px-2 py-1 text-lilac-ink">🌙 Late</span> : null}
@@ -661,7 +697,7 @@ function RateRecent() {
                     <span className="flex items-center gap-1.5 text-sm font-semibold">
                       <Avatar emoji={profiles[pid].emoji} color={profiles[pid].color} size={22} /> {profiles[pid].name}
                     </span>
-                    <Stars value={v.ratings[pid] ?? 0} onChange={(n) => rate(v, pid, n)} size={18} />
+                    <Stars value={v.ratings[pid] ?? 0} onChange={profiles[pid].editable ? (n) => rate(v, pid, n) : undefined} size={18} />
                   </div>
                 ) : null,
               )}

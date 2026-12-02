@@ -1,7 +1,7 @@
 import { and, desc, eq, gte, inArray } from "drizzle-orm";
 import { db, schema } from "@/db";
 import { handle, requireUser } from "@/lib/auth";
-import { getProfiles } from "@/lib/data";
+import { ownedProfileIds } from "@/lib/data";
 
 /** Live group spins this user is part of (for the "come vote" banner). */
 export async function GET() {
@@ -9,29 +9,31 @@ export async function GET() {
     const user = await requireUser();
     const since = new Date(Date.now() - 3 * 3600_000).toISOString();
     const rows = await db
-      .select()
+      .select({ s: schema.groupSessions })
       .from(schema.groupSessions)
+      .innerJoin(schema.groupParticipants, eq(schema.groupParticipants.sessionId, schema.groupSessions.id))
       .where(
         and(
-          eq(schema.groupSessions.householdId, user.householdId),
+          eq(schema.groupParticipants.userId, user.id),
           inArray(schema.groupSessions.status, ["spinning", "voting"]),
           gte(schema.groupSessions.createdAt, since),
         ),
       )
       .orderBy(desc(schema.groupSessions.createdAt))
       .limit(5);
-    const profiles = await getProfiles(user.householdId);
-    const mine = profiles.find((p) => p.userId === user.id)?.id;
-    const hostNames = Object.fromEntries(profiles.filter((p) => p.userId).map((p) => [p.userId!, p.name]));
-    const sessions = rows
-      .filter((r) => r.hostUserId === user.id || (mine && r.profileIds.includes(mine)))
-      .map((r) => ({
-        id: r.id,
-        hostName: hostNames[r.hostUserId] ?? "Someone",
-        isHost: r.hostUserId === user.id,
-        status: r.status,
-        needsMyVote: !!mine && r.status === "voting" && r.picks.some((p) => r.votes[mine]?.[p.place.id] == null),
-      }));
+    const mine = await ownedProfileIds(user.id);
+    const hostIds = [...new Set(rows.map((r) => r.s.hostUserId))];
+    const hosts = hostIds.length ? await db.select({ id: schema.users.id, name: schema.users.name }).from(schema.users).where(inArray(schema.users.id, hostIds)) : [];
+    const sessions = rows.map(({ s }) => {
+      const myInParty = s.profileIds.filter((p) => mine.includes(p));
+      return {
+        id: s.id,
+        hostName: hosts.find((h) => h.id === s.hostUserId)?.name.split(" ")[0] ?? "Someone",
+        isHost: s.hostUserId === user.id,
+        status: s.status,
+        needsMyVote: s.status === "voting" && myInParty.some((pid) => s.picks.some((p) => s.votes[pid]?.[p.place.id] == null)),
+      };
+    });
     return Response.json({ sessions }, { headers: { "Cache-Control": "no-store" } });
   });
 }

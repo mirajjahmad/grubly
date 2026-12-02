@@ -21,7 +21,7 @@ export function Button({
       {...rest}
       disabled={rest.disabled || loading}
       className={cx(
-        "inline-flex items-center justify-center gap-2 rounded-full font-semibold transition active:scale-[0.97] disabled:opacity-50 disabled:pointer-events-none cursor-pointer select-none",
+        "inline-flex shrink-0 items-center justify-center gap-2 whitespace-nowrap rounded-full font-semibold transition active:scale-[0.97] disabled:opacity-50 disabled:pointer-events-none cursor-pointer select-none",
         size === "sm" && "h-9 px-4 text-sm",
         size === "md" && "h-11 px-5 text-[15px]",
         size === "lg" && "h-14 px-7 text-base",

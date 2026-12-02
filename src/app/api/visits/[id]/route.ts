@@ -1,8 +1,9 @@
 import { after } from "next/server";
-import { and, eq } from "drizzle-orm";
+import { and, eq, inArray } from "drizzle-orm";
 import { z } from "zod";
 import { db, schema } from "@/db";
 import { handle, HttpError, requireUser } from "@/lib/auth";
+import { visibleVisit } from "@/lib/data";
 import { REWARD, ratingReward } from "@/lib/engine";
 import { applyLearning, rememberFeedback, resolvePlace } from "@/lib/learning";
 
@@ -13,52 +14,61 @@ const Body = z.object({
   date: z.string().optional(),
 });
 
-const where = (id: string, hid: string) => and(eq(schema.visits.id, id), eq(schema.visits.householdId, hid));
-
 export async function PATCH(req: Request, ctx: { params: Promise<{ id: string }> }) {
   return handle(async () => {
     const user = await requireUser();
     const { id } = await ctx.params;
-    const visit = await db.query.visits.findFirst({ where: where(id, user.householdId) });
-    if (!visit) throw new HttpError(404, "Visit not found");
+    const { visit, owned } = await visibleVisit(user.id, id);
     const parsed = Body.safeParse(await req.json());
     if (!parsed.success) throw new HttpError(400, "Invalid update");
     const body = parsed.data;
 
-    const ratings = { ...visit.ratings, ...(body.ratings ?? {}) };
-    const status = body.status ?? (body.ratings ? "done" : visit.status);
+    // You can only rate for yourself and your guests.
+    const newRatings = Object.fromEntries(Object.entries(body.ratings ?? {}).filter(([pid]) => owned.includes(pid) && visit.profileIds.includes(pid)));
+    const ratings = { ...visit.ratings, ...newRatings };
+    const status = body.status ?? (Object.keys(newRatings).length ? "done" : visit.status);
     await db
       .update(schema.visits)
       .set({ status, ratings, note: body.note ?? visit.note, date: body.date ?? visit.date })
-      .where(where(id, user.householdId));
+      .where(eq(schema.visits.id, id));
 
     const place = await resolvePlace(visit.placeId, { name: visit.placeName, cuisines: visit.placeData.cuisines });
     const vctx = { bucket: visit.context?.bucket ?? "dinner", weekend: visit.context?.weekend ?? false, moodIds: visit.context?.moodIds ?? [], mode: visit.mode };
     if (place) {
-      // Confirming you actually went is a strong positive signal.
-      if (status === "done" && visit.status === "planned")
-        await applyLearning({ householdId: user.householdId, profileIds: visit.profileIds, place, ctx: vctx, reward: REWARD.visited - REWARD.accept });
-      // New or changed star ratings: learn the difference from the previous rating.
-      for (const [pid, stars] of Object.entries(body.ratings ?? {})) {
+      const mine = visit.profileIds.filter((p) => owned.includes(p));
+      if (status === "done" && visit.status === "planned" && mine.length)
+        await applyLearning({ profileIds: mine, place, ctx: vctx, reward: REWARD.visited - REWARD.accept });
+      for (const [pid, stars] of Object.entries(newRatings)) {
         const prev = visit.ratings[pid];
         const delta = ratingReward(stars) - (prev ? ratingReward(prev) : 0);
-        if (delta) await applyLearning({ householdId: user.householdId, profileIds: [pid], place, ctx: vctx, reward: delta });
+        if (delta) await applyLearning({ profileIds: [pid], place, ctx: vctx, reward: delta });
       }
-      if (body.note && body.note !== visit.note) {
+      if (body.note && body.note !== visit.note && mine.length) {
         const stars = Object.values(ratings);
         const verb = stars.length ? `Rated ${stars.join("/")}★ after visiting` : "Visited";
-        after(() => rememberFeedback({ householdId: user.householdId, profileIds: visit.profileIds, place, ctx: vctx, verb, text: body.note! }));
+        after(() => rememberFeedback({ userId: user.id, profileIds: mine, place, ctx: vctx, verb, text: body.note! }));
       }
     }
     return Response.json({ ok: true });
   });
 }
 
+/** The person who logged it can delete it; anyone else just removes themselves (and their guests) from it. */
 export async function DELETE(_req: Request, ctx: { params: Promise<{ id: string }> }) {
   return handle(async () => {
     const user = await requireUser();
     const { id } = await ctx.params;
-    await db.delete(schema.visits).where(where(id, user.householdId));
+    const { visit, owned } = await visibleVisit(user.id, id);
+    if (visit.createdByUserId === user.id) {
+      await db.delete(schema.visitProfiles).where(eq(schema.visitProfiles.visitId, id));
+      await db.delete(schema.visits).where(eq(schema.visits.id, id));
+    } else {
+      const rest = visit.profileIds.filter((p) => !owned.includes(p));
+      await db.update(schema.visits).set({ profileIds: rest }).where(eq(schema.visits.id, id));
+      const mine = visit.profileIds.filter((p) => owned.includes(p));
+      if (mine.length)
+        await db.delete(schema.visitProfiles).where(and(eq(schema.visitProfiles.visitId, id), inArray(schema.visitProfiles.profileId, mine)));
+    }
     return Response.json({ ok: true });
   });
 }

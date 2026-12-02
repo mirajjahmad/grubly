@@ -10,7 +10,6 @@ export async function POST(req: Request, ctx: { params: Promise<{ id: string }> 
     const { id } = await ctx.params;
     const parsed = Body.safeParse(await req.json());
     if (!parsed.success) throw new HttpError(400, "Invalid vote");
-    const r = await vote({ householdId: user.householdId, userId: user.id, id, ...parsed.data });
-    return Response.json(toView(r));
+    return Response.json(toView(await vote({ userId: user.id, id, ...parsed.data })));
   });
 }

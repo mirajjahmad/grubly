@@ -1,23 +1,18 @@
-import { and, asc, eq, gte, lt } from "drizzle-orm";
 import { z } from "zod";
-import { db, schema } from "@/db";
 import { handle, HttpError, requireUser } from "@/lib/auth";
-import { newId, toVisit } from "@/lib/data";
+import { insertVisit, newId, ownedProfileIds, usableProfiles, visitsFor } from "@/lib/data";
 import { ratingReward, timeBucket } from "@/lib/engine";
 import { applyLearning, manualPlace } from "@/lib/learning";
 
+/** Your calendar: visits you or your guests were at. */
 export async function GET(req: Request) {
   return handle(async () => {
     const user = await requireUser();
     const url = new URL(req.url);
     const from = url.searchParams.get("from") ?? new Date(Date.now() - 45 * 86400_000).toISOString();
     const to = url.searchParams.get("to") ?? new Date(Date.now() + 45 * 86400_000).toISOString();
-    const rows = await db
-      .select()
-      .from(schema.visits)
-      .where(and(eq(schema.visits.householdId, user.householdId), gte(schema.visits.date, from), lt(schema.visits.date, to)))
-      .orderBy(asc(schema.visits.date));
-    return Response.json({ visits: rows.map(toVisit) });
+    const visits = await visitsFor(await ownedProfileIds(user.id), from, to);
+    return Response.json({ visits: visits.reverse() });
   });
 }
 
@@ -39,31 +34,30 @@ export async function POST(req: Request) {
     const parsed = Body.safeParse(await req.json());
     if (!parsed.success) throw new HttpError(400, parsed.error.issues[0]?.message ?? "Invalid visit");
     const v = parsed.data;
+    await usableProfiles(user.id, v.profileIds); // everyone listed must be someone you know
+    const owned = new Set(await ownedProfileIds(user.id));
+    const ratings = Object.fromEntries(Object.entries(v.ratings).filter(([pid]) => owned.has(pid) && v.profileIds.includes(pid)));
     const id = newId();
     const placeId = `manual-${v.placeName.toLowerCase().replace(/[^a-z0-9]+/g, "-")}`;
     const d = new Date(v.date);
-    const ctx = {
-      bucket: timeBucket(v.hour ?? 19),
-      moodIds: [] as string[],
-      weekend: d.getDay() === 0 || d.getDay() === 6,
-    };
-    await db.insert(schema.visits).values({
+    const ctx = { bucket: timeBucket(v.hour ?? 19), moodIds: [] as string[], weekend: d.getDay() === 0 || d.getDay() === 6 };
+    await insertVisit({
       id,
-      householdId: user.householdId,
+      createdByUserId: user.id,
       placeId,
       placeName: v.placeName,
       placeData: { cuisines: v.cuisines, photo: null, address: "", primaryLabel: "" },
       profileIds: v.profileIds,
       date: d.toISOString(),
       mode: v.mode,
-      ratings: v.ratings,
+      ratings,
       note: v.note ?? null,
       status: "done",
       context: ctx,
     });
     const place = manualPlace(placeId, v.placeName, v.cuisines);
-    for (const [pid, stars] of Object.entries(v.ratings)) {
-      await applyLearning({ householdId: user.householdId, profileIds: [pid], place, ctx: { ...ctx, mode: v.mode }, reward: ratingReward(stars) });
+    for (const [pid, stars] of Object.entries(ratings)) {
+      await applyLearning({ profileIds: [pid], place, ctx: { ...ctx, mode: v.mode }, reward: ratingReward(stars) });
     }
     return Response.json({ id });
   });

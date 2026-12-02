@@ -1,9 +1,9 @@
 import "server-only";
-import { and, eq } from "drizzle-orm";
+import { and, eq, inArray } from "drizzle-orm";
 import { db, schema } from "@/db";
 import type { GroupStatus } from "@/db/schema";
 import { HttpError } from "./auth";
-import { getProfiles, newId } from "./data";
+import { insertVisit, newId } from "./data";
 import { REWARD } from "./engine";
 import { applyLearning, resolvePlace } from "./learning";
 import { pushToUsers, scheduleNudge, usersForProfiles } from "./push";
@@ -48,11 +48,20 @@ export function toView(r: Row): GroupView {
   };
 }
 
-export async function getSession(householdId: string, id: string) {
-  const r = await db.query.groupSessions.findFirst({
-    where: and(eq(schema.groupSessions.id, id), eq(schema.groupSessions.householdId, householdId)),
-  });
+async function load(id: string) {
+  const r = await db.query.groupSessions.findFirst({ where: eq(schema.groupSessions.id, id) });
   if (!r) throw new HttpError(404, "That group spin doesn't exist anymore");
+  return r;
+}
+
+/** The session, if this user is the host or one of the people in it. */
+export async function getSession(userId: string, id: string) {
+  const r = await load(id);
+  if (r.hostUserId === userId) return r;
+  const p = await db.query.groupParticipants.findFirst({
+    where: and(eq(schema.groupParticipants.sessionId, id), eq(schema.groupParticipants.userId, userId)),
+  });
+  if (!p) throw new HttpError(404, "That group spin doesn't exist anymore");
   return r;
 }
 
@@ -67,9 +76,9 @@ async function save(r: Row, patch: Partial<Row>): Promise<boolean> {
 }
 
 /** Retry a read-modify-write a few times if votes collide. */
-async function mutate(householdId: string, id: string, fn: (r: Row) => Partial<Row> | null): Promise<Row> {
+async function mutate(id: string, fn: (r: Row) => Partial<Row> | null): Promise<Row> {
   for (let i = 0; i < 5; i++) {
-    const r = await getSession(householdId, id);
+    const r = await load(id);
     const patch = fn(r);
     if (!patch) return r;
     if (await save(r, patch)) return { ...r, ...patch };
@@ -98,12 +107,12 @@ function bestPick(r: Row): Pick | null {
 }
 
 /** Run Scout -> Taste -> Curate for this session's current round. */
-export async function runRound(householdId: string, id: string) {
-  const r = await getSession(householdId, id);
+export async function runRound(id: string) {
+  const r = await load(id);
   try {
     const input = SpinInput.parse({ ...r.input, excludePlaceIds: r.shownIds.slice(-200) });
-    const result = await runSpin({ householdId }, input);
-    await mutate(householdId, id, (cur) =>
+    const result = await runSpin({ id: r.hostUserId }, input);
+    await mutate(id, (cur) =>
       cur.status !== "spinning"
         ? null
         : {
@@ -116,27 +125,26 @@ export async function runRound(householdId: string, id: string) {
           },
     );
   } catch (e) {
-    await mutate(householdId, id, () => ({ status: "failed", error: e instanceof Error ? e.message : "Spin failed" }));
+    await mutate(id, () => ({ status: "failed", error: e instanceof Error ? e.message : "Spin failed" }));
   }
 }
 
-export async function canVoteFor(householdId: string, userId: string, hostUserId: string, profileId: string) {
-  const profiles = await getProfiles(householdId);
-  const p = profiles.find((x) => x.id === profileId);
+export async function canVoteFor(userId: string, profileId: string) {
+  const p = await db.query.profiles.findFirst({ where: eq(schema.profiles.id, profileId) });
   if (!p) return false;
-  // Your own profile, or profiles without a login (they're on the host's phone).
-  return p.userId === userId || (p.userId == null && hostUserId === userId);
+  // Your own profile, or a guest you own (they don't have a phone in this).
+  return p.userId === userId || (p.userId == null && p.ownerUserId === userId);
 }
 
-export async function vote(args: { householdId: string; userId: string; id: string; profileId: string; placeId: string; value: 1 | -1 }) {
-  const r0 = await getSession(args.householdId, args.id);
+export async function vote(args: { userId: string; id: string; profileId: string; placeId: string; value: 1 | -1 }) {
+  const r0 = await getSession(args.userId, args.id);
   if (r0.status !== "voting") throw new HttpError(400, "Voting is closed for this round");
   if (!r0.profileIds.includes(args.profileId)) throw new HttpError(400, "That person isn't in this spin");
   if (!r0.picks.some((p) => p.place.id === args.placeId)) throw new HttpError(400, "That place isn't on the shortlist");
-  if (!(await canVoteFor(args.householdId, args.userId, r0.hostUserId, args.profileId))) throw new HttpError(403, "You can only vote for yourself");
+  if (!(await canVoteFor(args.userId, args.profileId))) throw new HttpError(403, "You can only vote for yourself");
 
   const prev = r0.votes[args.profileId]?.[args.placeId];
-  const r = await mutate(args.householdId, args.id, (cur) =>
+  const r = await mutate(args.id, (cur) =>
     cur.status !== "voting"
       ? null
       : { votes: { ...cur.votes, [args.profileId]: { ...(cur.votes[args.profileId] ?? {}), [args.placeId]: args.value } } },
@@ -148,20 +156,21 @@ export async function vote(args: { householdId: string; userId: string; id: stri
     const place = await resolvePlace(args.placeId);
     if (spin && place) {
       const reward = (v: number | undefined) => (v === 1 ? VOTE_YES : v === -1 ? REWARD.veto : 0);
-      await applyLearning({ householdId: args.householdId, profileIds: [args.profileId], place, ctx: spin.context, reward: reward(args.value) - reward(prev) });
+      await applyLearning({ profileIds: [args.profileId], place, ctx: spin.context, reward: reward(args.value) - reward(prev) });
     }
   }
 
   if (allVoted(r)) {
     const winner = bestPick(r);
-    if (winner) return decide({ householdId: args.householdId, id: args.id, placeId: winner.place.id });
+    if (winner) return decide({ id: args.id, placeId: winner.place.id });
   }
   return r;
 }
 
-export async function decide(args: { householdId: string; id: string; placeId: string }) {
+/** Lock in a pick. Callers check that the user may do this. */
+export async function decide(args: { id: string; placeId: string }) {
   let decidedNow = false;
-  const r = await mutate(args.householdId, args.id, (cur) => {
+  const r = await mutate(args.id, (cur) => {
     if (cur.status !== "voting") return null;
     if (!cur.picks.some((p) => p.place.id === args.placeId)) throw new HttpError(400, "That place isn't on the shortlist");
     decidedNow = true;
@@ -172,10 +181,10 @@ export async function decide(args: { householdId: string; id: string; placeId: s
   const pick = r.picks.find((p) => p.place.id === args.placeId)!;
   const spin = r.spinId ? await db.query.spins.findFirst({ where: eq(schema.spins.id, r.spinId) }) : null;
   if (spin) {
-    await applyLearning({ householdId: args.householdId, profileIds: r.profileIds, place: pick.place, ctx: spin.context, reward: REWARD.accept });
-    await db.insert(schema.visits).values({
+    await applyLearning({ profileIds: r.profileIds, place: pick.place, ctx: spin.context, reward: REWARD.accept });
+    await insertVisit({
       id: r.visitId,
-      householdId: args.householdId,
+      createdByUserId: r.hostUserId,
       placeId: pick.place.id,
       placeName: pick.place.name,
       placeData: { cuisines: pick.place.cuisines, photo: pick.place.photo, address: pick.place.address, primaryLabel: pick.place.primaryLabel },
@@ -188,8 +197,8 @@ export async function decide(args: { householdId: string; id: string; placeId: s
       context: { bucket: spin.context.bucket, moodIds: spin.context.moodIds, weekend: spin.context.weekend },
     });
   }
-  const users = await usersForProfiles(args.householdId, r.profileIds, r.hostUserId);
-  await scheduleNudge(args.householdId, r.visitId, users, new Date());
+  const users = await usersForProfiles(r.profileIds, r.hostUserId);
+  await scheduleNudge(r.visitId, users, new Date());
   await pushToUsers(users, {
     title: `It's decided: ${pick.place.name} 🎉`,
     body: pick.headline,
@@ -199,19 +208,19 @@ export async function decide(args: { householdId: string; id: string; placeId: s
   return r;
 }
 
-export async function respin(householdId: string, id: string) {
-  const r = await mutate(householdId, id, (cur) =>
+export async function respin(id: string) {
+  const r = await mutate(id, (cur) =>
     cur.status !== "voting" && cur.status !== "failed" ? null : { status: "spinning", round: cur.round + 1, votes: {}, picks: [], error: null },
   );
   return r;
 }
 
-export async function createSession(args: { householdId: string; hostUserId: string; hostName: string; input: Record<string, unknown>; profileIds: string[] }) {
+export async function createSession(args: { hostUserId: string; hostName: string; crewId: string | null; input: Record<string, unknown>; profileIds: string[] }) {
   const id = newId();
   await db.insert(schema.groupSessions).values({
     id,
-    householdId: args.householdId,
     hostUserId: args.hostUserId,
+    crewId: args.crewId,
     profileIds: args.profileIds,
     input: args.input,
     status: "spinning",
@@ -219,7 +228,11 @@ export async function createSession(args: { householdId: string; hostUserId: str
     votes: {},
     shownIds: [],
   });
-  const others = (await usersForProfiles(args.householdId, args.profileIds)).filter((u) => u !== args.hostUserId);
+  // Everyone with a login in the party, plus whoever owns any guests in it (they vote for them).
+  const rows = await db.select().from(schema.profiles).where(inArray(schema.profiles.id, args.profileIds));
+  const participants = [...new Set([args.hostUserId, ...rows.map((p) => p.userId ?? p.ownerUserId)])];
+  await db.insert(schema.groupParticipants).values(participants.map((userId) => ({ sessionId: id, userId }))).onConflictDoNothing();
+  const others = (await usersForProfiles(args.profileIds)).filter((u) => u !== args.hostUserId);
   await pushToUsers(others, {
     title: `${args.hostName} started a group spin 🎰`,
     body: "Tap to vote on where you're eating.",
@@ -229,6 +242,6 @@ export async function createSession(args: { householdId: string; hostUserId: str
   return id;
 }
 
-export async function cancel(householdId: string, id: string) {
-  return mutate(householdId, id, (cur) => (cur.status === "decided" ? null : { status: "cancelled" }));
+export async function cancel(id: string) {
+  return mutate(id, (cur) => (cur.status === "decided" ? null : { status: "cancelled" }));
 }

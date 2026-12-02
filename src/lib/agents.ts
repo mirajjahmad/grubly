@@ -5,6 +5,7 @@ import { z } from "zod";
 import { CUISINE_BY_KEY } from "./cuisines";
 import { BUCKET_LABEL, type EngineContext, type Scored } from "./engine";
 import type { Mood, Profile, Visit } from "./types";
+import { fmtMi } from "./units";
 
 const MODEL = "claude-opus-5-5";
 
@@ -51,6 +52,7 @@ How to choose:
 - Honour the current moods and craving; time of day matters (e.g. late night favours places that stay open late).
 - Make the shortlist varied: different cuisines or vibes, so a veto of one still leaves real options.
 - Prefer higher model scores unless the notes or craving give a clear reason not to. Avoid places visited in the last few days unless notes say they're a comfort pick.
+- If you mention distance, use miles.
 - Write like a fun friend, not a review site. No invented facts about menus or dishes you can't infer from the data.`;
 
 export interface CuratorResult {
@@ -85,7 +87,7 @@ export async function curate(args: {
         p.cuisines.map((k) => CUISINE_BY_KEY[k]?.label ?? k).join("/") || "-",
         p.priceLevel ? "$".repeat(p.priceLevel) : "$?",
         p.rating ? `${p.rating}★ (${p.ratingCount})` : "no rating",
-        `${c.distanceKm.toFixed(1)}km`,
+        fmtMi(c.distanceKm),
         p.closesLate ? "open late" : "",
         p.summary ? `"${p.summary}"` : "",
         `score=${c.score.toFixed(2)}`,

@@ -20,10 +20,10 @@ export async function POST(req: Request) {
     const { endpoint, keys, test } = parsed.data;
     await db
       .insert(schema.pushSubscriptions)
-      .values({ id: newId(), userId: user.id, householdId: user.householdId, endpoint, p256dh: keys.p256dh, auth: keys.auth })
+      .values({ id: newId(), userId: user.id, endpoint, p256dh: keys.p256dh, auth: keys.auth })
       .onConflictDoUpdate({
         target: schema.pushSubscriptions.endpoint,
-        set: { userId: user.id, householdId: user.householdId, p256dh: keys.p256dh, auth: keys.auth },
+        set: { userId: user.id, p256dh: keys.p256dh, auth: keys.auth },
       });
     if (test) await pushToUsers([user.id], { title: "Notifications are on 🎉", body: "Grubly will check in after meals and when your crew spins.", url: "/" });
     return Response.json({ ok: true });

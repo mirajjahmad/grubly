@@ -3,15 +3,17 @@
 import { useRouter } from "next/navigation";
 import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from "react";
 import { api, ApiError } from "@/lib/client";
-import type { Dials, Mood, Profile } from "@/lib/types";
+import type { Crew, Dials, Friend, Mood, Profile } from "@/lib/types";
 
 export interface Me {
-  user: { id: string; name: string; email: string };
-  household: { id: string; name: string; inviteCode: string; address: string | null; lat: number | null; lng: number | null; dials: Dials };
-  profiles: Profile[];
+  user: { id: string; name: string; email: string; emailVerified: boolean; twoFactor: { method: "totp" | "sms" | "email"; hint: string } | null; recoveryCodesLeft: number | null };
+  settings: { address: string | null; lat: number | null; lng: number | null; dials: Dials };
+  profiles: Profile[]; // you, your guests, friends and crewmates
+  crews: Crew[];
+  friends: Friend[];
   moods: Mood[];
-  myProfileId: string | null;
-  features: { places: boolean; claude: boolean; push: boolean };
+  myProfileId: string;
+  features: { places: boolean; claude: boolean; push: boolean; sms: boolean; email: boolean; emailDelivers: boolean };
   pushKey: string | null;
 }
 
@@ -38,7 +40,7 @@ export function useMe(opts: { requireOnboarded?: boolean } = {}) {
       setMe(data);
       return data;
     } catch (e) {
-      if (e instanceof ApiError && e.status === 401) router.replace("/login");
+      if (e instanceof ApiError && e.status === 401) router.replace(`/login?next=${encodeURIComponent(window.location.pathname + window.location.search)}`);
       return null;
     }
   }, [router]);

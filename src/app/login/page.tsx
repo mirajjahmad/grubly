@@ -1,33 +1,49 @@
 "use client";
 
 import { motion } from "framer-motion";
-import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { ArrowLeft, ShieldCheck } from "lucide-react";
+import { useRouter, useSearchParams } from "next/navigation";
+import { Suspense, useState } from "react";
 import { Logo } from "@/components/Logo";
-import { Button, Segmented } from "@/components/ui";
+import { Button, cx, Segmented } from "@/components/ui";
 import { api } from "@/lib/client";
 
 const FLOATERS = ["🍕", "🍣", "🌮", "🍜", "🍔", "🥗", "🍨", "🥟", "🍛", "🧋", "🥐", "🍩"];
+const input = "h-12 w-full rounded-2xl border border-line bg-cream px-4 outline-none transition focus:border-tangerine focus:bg-white";
 
 export default function LoginPage() {
+  return (
+    <Suspense>
+      <Login />
+    </Suspense>
+  );
+}
+
+/** Only allow redirects back into this app. */
+function safeNext(next: string | null) {
+  return next && next.startsWith("/") && !next.startsWith("//") ? next : "/";
+}
+
+function Login() {
   const router = useRouter();
-  const [mode, setMode] = useState<"signup" | "login">("signup");
-  const [form, setForm] = useState({ name: "", email: "", password: "", inviteCode: "" });
-  const [joining, setJoining] = useState(false);
+  const params = useSearchParams();
+  const next = safeNext(params.get("next"));
+  const invited = next.startsWith("/join/");
+  const [step, setStep] = useState<"form" | "mfa" | "forgot" | "forgot-sent">("form");
+  const [mode, setMode] = useState<"signup" | "login">(invited ? "signup" : "login");
+  const [form, setForm] = useState({ name: "", email: "", password: "" });
+  const [code, setCode] = useState("");
+  const [useRecovery, setUseRecovery] = useState(false);
+  const [mfa, setMfa] = useState<{ method: "totp" | "sms" | "email"; hint: string } | null>(null);
+  const [resent, setResent] = useState(false);
   const [err, setErr] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
-  const submit = async (e: React.FormEvent) => {
-    e.preventDefault();
+  const go = async (fn: () => Promise<void>) => {
     setBusy(true);
     setErr(null);
     try {
-      if (mode === "signup") {
-        await api("/api/auth/signup", { body: { ...form, inviteCode: joining && form.inviteCode ? form.inviteCode : undefined } });
-      } else {
-        await api("/api/auth/login", { body: { email: form.email, password: form.password } });
-      }
-      router.replace("/");
+      await fn();
     } catch (e) {
       setErr(e instanceof Error ? e.message : "Something went wrong");
     } finally {
@@ -35,18 +51,49 @@ export default function LoginPage() {
     }
   };
 
-  const field = (k: keyof typeof form, label: string, type = "text", extra?: React.InputHTMLAttributes<HTMLInputElement>) => (
-    <label className="block">
-      <span className="mb-1.5 block text-sm font-semibold">{label}</span>
-      <input
-        {...extra}
-        type={type}
-        value={form[k]}
-        onChange={(e) => setForm({ ...form, [k]: e.target.value })}
-        className="h-12 w-full rounded-2xl border border-line bg-cream px-4 outline-none transition focus:border-tangerine focus:bg-white"
-      />
-    </label>
-  );
+  const submit = (e: React.FormEvent) => {
+    e.preventDefault();
+    go(async () => {
+      if (mode === "signup") {
+        await api("/api/auth/signup", { body: form });
+        router.replace(next === "/" ? "/onboarding" : next);
+        return;
+      }
+      const r = await api<{ ok?: boolean; mfa?: boolean; method?: "totp" | "sms" | "email"; hint?: string }>("/api/auth/login", {
+        body: { email: form.email, password: form.password },
+      });
+      if (r.mfa) {
+        setMfa({ method: r.method ?? "totp", hint: r.hint ?? "" });
+        setStep("mfa");
+        return;
+      }
+      router.replace(next);
+    });
+  };
+
+  const submitMfa = (e: React.FormEvent) => {
+    e.preventDefault();
+    go(async () => {
+      try {
+        await api("/api/auth/mfa", { body: { code } });
+        router.replace(next);
+      } catch (e) {
+        if (e instanceof Error && /timed out/i.test(e.message)) {
+          setStep("form");
+          setCode("");
+        }
+        throw e;
+      }
+    });
+  };
+
+  const submitForgot = (e: React.FormEvent) => {
+    e.preventDefault();
+    go(async () => {
+      await api("/api/auth/forgot", { body: { email: form.email } });
+      setStep("forgot-sent");
+    });
+  };
 
   return (
     <div className="grid min-h-dvh lg:grid-cols-2">
@@ -54,9 +101,7 @@ export default function LoginPage() {
         <div className="absolute -right-32 -top-32 size-[28rem] rounded-full bg-tangerine/50 blur-3xl" />
         <div className="absolute -bottom-40 -left-20 size-96 rounded-full bg-[#FFC857]/25 blur-3xl" />
         <div className="relative">
-          <span className="inline-flex items-center gap-3 text-white">
-            <Logo size={44} withText />
-          </span>
+          <Logo size={44} withText />
         </div>
         <div className="relative">
           <h1 className="text-6xl font-extrabold leading-[1.02]">
@@ -85,44 +130,167 @@ export default function LoginPage() {
               Stop deciding. <span className="text-tangerine">Start eating.</span>
             </h1>
           </div>
-          <Segmented
-            value={mode}
-            onChange={(m) => {
-              setMode(m);
-              setErr(null);
-            }}
-            className="mb-6"
-            options={[
-              { value: "signup", label: "I'm new here" },
-              { value: "login", label: "Sign in" },
-            ]}
-          />
-          <form onSubmit={submit} className="space-y-4">
-            {mode === "signup" ? field("name", "What should we call you?", "text", { placeholder: "First name", required: true, autoComplete: "given-name" }) : null}
-            {field("email", "Email", "email", { required: true, autoComplete: "email" })}
-            {field("password", "Password", "password", { required: true, minLength: mode === "signup" ? 8 : undefined, autoComplete: mode === "signup" ? "new-password" : "current-password" })}
-            {mode === "signup" ? (
-              <div className="rounded-2xl bg-white p-4 shadow-card">
-                <label className="flex items-center gap-3 font-semibold cursor-pointer">
-                  <input type="checkbox" checked={joining} onChange={(e) => setJoining(e.target.checked)} className="size-5 accent-tangerine" />
-                  Joining someone&apos;s crew? 💞
-                </label>
-                {joining ? (
-                  <div className="mt-3">
-                    {field("inviteCode", "Their invite code (find it in Crew)", "text", { placeholder: "e.g. K7PQ2M", className: "uppercase" })}
-                  </div>
-                ) : (
-                  <p className="mt-1 pl-8 text-xs text-muted">You can also invite your partner or friends later.</p>
-                )}
+
+          {invited && step === "form" ? (
+            <p className="mb-4 rounded-2xl bg-lilac px-4 py-3 text-sm font-semibold text-lilac-ink">
+              💌 You&apos;ve been invited! {mode === "signup" ? "Create an account" : "Sign in"} to accept.
+            </p>
+          ) : null}
+
+          {step === "form" ? (
+            <>
+              <Segmented
+                value={mode}
+                onChange={(m) => {
+                  setMode(m);
+                  setErr(null);
+                }}
+                className="mb-6"
+                options={[
+                  { value: "login", label: "Sign in" },
+                  { value: "signup", label: "Create account" },
+                ]}
+              />
+              <form onSubmit={submit} className="space-y-4">
+                {mode === "signup" ? (
+                  <Field label="What should we call you?">
+                    <input className={input} value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} placeholder="First name" required autoComplete="given-name" />
+                  </Field>
+                ) : null}
+                <Field label="Email">
+                  <input className={input} type="email" value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} required autoComplete="email" />
+                </Field>
+                <Field
+                  label="Password"
+                  action={
+                    mode === "login" ? (
+                      <button type="button" onClick={() => { setStep("forgot"); setErr(null); }} className="text-xs font-semibold text-tangerine hover:underline cursor-pointer">
+                        Forgot password?
+                      </button>
+                    ) : (
+                      <span className="text-xs text-muted">10+ characters</span>
+                    )
+                  }
+                >
+                  <input
+                    className={input}
+                    type="password"
+                    value={form.password}
+                    onChange={(e) => setForm({ ...form, password: e.target.value })}
+                    required
+                    minLength={mode === "signup" ? 10 : undefined}
+                    autoComplete={mode === "signup" ? "new-password" : "current-password"}
+                  />
+                </Field>
+                {err ? <Err>{err}</Err> : null}
+                <Button type="submit" size="lg" className="w-full" loading={busy}>
+                  {mode === "signup" ? "Create account" : "Sign in"}
+                </Button>
+              </form>
+            </>
+          ) : step === "mfa" ? (
+            <form onSubmit={submitMfa} className="space-y-4">
+              <div className="mb-2 flex items-center gap-3">
+                <span className="grid size-12 place-items-center rounded-2xl bg-mint">
+                  <ShieldCheck className="size-6 text-mint-ink" />
+                </span>
+                <div>
+                  <h2 className="text-2xl font-extrabold">Two-factor check</h2>
+                  <p className="text-sm text-muted">
+                    {useRecovery
+                      ? "Enter one of your recovery codes."
+                      : mfa?.method === "sms"
+                        ? `We texted a 6-digit code to ${mfa.hint}.`
+                        : mfa?.method === "email"
+                          ? `We emailed a 6-digit code to ${mfa.hint}.`
+                          : "Enter the 6-digit code from your authenticator app."}
+                  </p>
+                </div>
               </div>
-            ) : null}
-            {err ? <p className="rounded-xl bg-rose px-4 py-2.5 text-sm font-medium text-rose-ink">{err}</p> : null}
-            <Button type="submit" size="lg" className="w-full" loading={busy}>
-              {mode === "signup" ? "Let's get started" : "Sign in"}
-            </Button>
-          </form>
+              <input
+                autoFocus
+                className={cx(input, "text-center font-mono text-2xl", !useRecovery && "tracking-[0.4em]")}
+                value={code}
+                onChange={(e) => setCode(useRecovery ? e.target.value.slice(0, 20) : e.target.value.replace(/\D/g, "").slice(0, 6))}
+                inputMode={useRecovery ? "text" : "numeric"}
+                autoComplete="one-time-code"
+                placeholder={useRecovery ? "xxxxx-xxxxx" : "123456"}
+              />
+              {err ? <Err>{err}</Err> : null}
+              <Button type="submit" size="lg" className="w-full" loading={busy} disabled={useRecovery ? code.length < 8 : code.length !== 6}>
+                Verify
+              </Button>
+              {mfa && mfa.method !== "totp" && !useRecovery ? (
+                <p className="text-center text-sm text-muted">
+                  Didn&apos;t get it?{" "}
+                  <button
+                    type="button"
+                    disabled={resent}
+                    onClick={() =>
+                      go(async () => {
+                        await api("/api/auth/mfa/resend", { method: "POST" });
+                        setResent(true);
+                        setTimeout(() => setResent(false), 30000);
+                      })
+                    }
+                    className="font-semibold text-tangerine hover:underline disabled:text-muted disabled:no-underline cursor-pointer"
+                  >
+                    {resent ? "Sent! Wait a moment" : "Send a new code"}
+                  </button>
+                </p>
+              ) : null}
+              <div className="flex justify-between text-sm">
+                <button type="button" onClick={() => { setStep("form"); setCode(""); setErr(null); }} className="flex items-center gap-1 font-semibold text-muted hover:text-ink cursor-pointer">
+                  <ArrowLeft className="size-4" /> Back
+                </button>
+                <button type="button" onClick={() => { setUseRecovery((u) => !u); setCode(""); setErr(null); }} className="font-semibold text-tangerine hover:underline cursor-pointer">
+                  {useRecovery ? "Use my normal code" : "Can't get a code? Use a recovery code"}
+                </button>
+              </div>
+            </form>
+          ) : step === "forgot" ? (
+            <form onSubmit={submitForgot} className="space-y-4">
+              <h2 className="text-2xl font-extrabold">Reset your password</h2>
+              <p className="text-sm text-muted">We&apos;ll email you a link to choose a new one.</p>
+              <Field label="Email">
+                <input autoFocus className={input} type="email" value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} required autoComplete="email" />
+              </Field>
+              {err ? <Err>{err}</Err> : null}
+              <Button type="submit" size="lg" className="w-full" loading={busy}>
+                Send reset link
+              </Button>
+              <button type="button" onClick={() => setStep("form")} className="flex items-center gap-1 text-sm font-semibold text-muted hover:text-ink cursor-pointer">
+                <ArrowLeft className="size-4" /> Back to sign in
+              </button>
+            </form>
+          ) : (
+            <div className="space-y-4 text-center">
+              <div className="text-5xl">📬</div>
+              <h2 className="text-2xl font-extrabold">Check your email</h2>
+              <p className="text-sm text-muted">If there&apos;s an account for {form.email}, a reset link is on its way. It works for 1 hour.</p>
+              <Button variant="outline" onClick={() => setStep("form")}>
+                Back to sign in
+              </Button>
+            </div>
+          )}
         </div>
       </div>
     </div>
   );
+}
+
+function Field({ label, action, children }: { label: string; action?: React.ReactNode; children: React.ReactNode }) {
+  return (
+    <label className="block">
+      <span className="mb-1.5 flex items-center justify-between text-sm font-semibold">
+        {label}
+        {action}
+      </span>
+      {children}
+    </label>
+  );
+}
+
+function Err({ children }: { children: React.ReactNode }) {
+  return <p className="rounded-xl bg-rose px-4 py-2.5 text-sm font-medium text-rose-ink">{children}</p>;
 }

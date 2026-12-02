@@ -2,7 +2,7 @@ import { inArray } from "drizzle-orm";
 import { db, schema } from "@/db";
 import { handle, HttpError, requireUser } from "@/lib/auth";
 import { CUISINE_BY_KEY } from "@/lib/cuisines";
-import { getMoods, getProfile } from "@/lib/data";
+import { editableProfile, getMoods, rawProfile } from "@/lib/data";
 import { BUCKET_LABEL } from "@/lib/engine";
 import type { TimeBucket } from "@/lib/types";
 
@@ -24,8 +24,9 @@ export async function GET(req: Request) {
     const user = await requireUser();
     const id = new URL(req.url).searchParams.get("profileId");
     if (!id) throw new HttpError(400, "profileId required");
-    const profile = await getProfile(user.householdId, id);
-    const moods = await getMoods(user.householdId);
+    // Only for you and your guests: other people's learned tastes stay private.
+    const profile = rawProfile(await editableProfile(user.id, id));
+    const moods = await getMoods(user.id);
     const moodName = Object.fromEntries(moods.map((m) => [m.id, `${m.emoji} ${m.name}`]));
 
     const placeIds = Object.keys(profile.weights)

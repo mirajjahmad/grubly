@@ -18,7 +18,7 @@ const places = NAMES.map(([name, cuisines, price, late], i) => ({
 }));
 
 let profile: Profile = {
-  id: "u", householdId: "h", userId: null, name: "U", emoji: "", color: "", notes: [], onboarded: true, weights: {},
+  id: "u", ownerUserId: "u", userId: null, relation: "me", editable: true, name: "U", emoji: "", color: "", notes: [], onboarded: true, weights: {},
   baseline: { loves: [], likes: ["pizza", "healthy"], dislikes: [], dietary: [], spice: 1, priceMin: 1, priceMax: 3, maxDistanceKm: 8, adventurousness: 0.5, favoriteModes: ["delivery"], pickiness: 0.5 },
 };
 const late: EngineContext = { bucket: "late", weekend: false, moodIds: [], mode: "delivery" };

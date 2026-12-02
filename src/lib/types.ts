@@ -33,8 +33,11 @@ export interface ProfileNote {
 
 export interface Profile {
   id: string;
-  householdId: string;
-  userId: string | null;
+  ownerUserId: string;
+  userId: string | null; // set for a person's own profile; null for a guest
+  // How this profile relates to the signed-in user (filled in by the server).
+  relation: "me" | "guest" | "friend" | "crew";
+  editable: boolean; // you can edit its survey answers and notes
   name: string;
   emoji: string;
   color: string;
@@ -42,6 +45,23 @@ export interface Profile {
   weights: Weights;
   notes: ProfileNote[];
   onboarded: boolean;
+}
+
+export interface Crew {
+  id: string;
+  name: string;
+  emoji: string;
+  ownerUserId: string;
+  isOwner: boolean;
+  memberProfileIds: string[];
+}
+
+export interface Friend {
+  userId: string;
+  profileId: string;
+  name: string;
+  emoji: string;
+  color: string;
 }
 
 export interface Mood {

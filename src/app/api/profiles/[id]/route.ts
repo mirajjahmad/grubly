@@ -1,8 +1,8 @@
-import { and, eq } from "drizzle-orm";
+import { eq } from "drizzle-orm";
 import { z } from "zod";
 import { db, schema } from "@/db";
 import { handle, HttpError, requireUser } from "@/lib/auth";
-import { getProfile, newId } from "@/lib/data";
+import { editableProfile, newId, rawProfile } from "@/lib/data";
 
 const BaselineSchema = z.object({
   loves: z.array(z.string()).max(40),
@@ -33,7 +33,7 @@ export async function PATCH(req: Request, ctx: { params: Promise<{ id: string }>
   return handle(async () => {
     const user = await requireUser();
     const { id } = await ctx.params;
-    const profile = await getProfile(user.householdId, id);
+    const profile = rawProfile(await editableProfile(user.id, id));
     const parsed = Body.safeParse(await req.json());
     if (!parsed.success) throw new HttpError(400, parsed.error.issues[0]?.message ?? "Invalid profile");
     const { addNote, removeNoteId, resetLearning, ...fields } = parsed.data;
@@ -45,7 +45,7 @@ export async function PATCH(req: Request, ctx: { params: Promise<{ id: string }>
     await db
       .update(schema.profiles)
       .set({ ...fields, notes, ...(resetLearning ? { weights: {} } : {}) })
-      .where(and(eq(schema.profiles.id, id), eq(schema.profiles.householdId, user.householdId)));
+      .where(eq(schema.profiles.id, id));
     return Response.json({ ok: true });
   });
 }
@@ -54,9 +54,10 @@ export async function DELETE(_req: Request, ctx: { params: Promise<{ id: string 
   return handle(async () => {
     const user = await requireUser();
     const { id } = await ctx.params;
-    const profile = await getProfile(user.householdId, id);
-    if (profile.userId) throw new HttpError(400, "Profiles tied to a login can't be deleted here.");
-    await db.delete(schema.profiles).where(and(eq(schema.profiles.id, id), eq(schema.profiles.householdId, user.householdId)));
+    const profile = await editableProfile(user.id, id);
+    if (profile.userId) throw new HttpError(400, "To remove your own profile, delete your account.");
+    await db.delete(schema.crewMembers).where(eq(schema.crewMembers.profileId, id));
+    await db.delete(schema.profiles).where(eq(schema.profiles.id, id));
     return Response.json({ ok: true });
   });
 }

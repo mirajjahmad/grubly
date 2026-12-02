@@ -58,7 +58,7 @@ export default function TogetherPage({ params }: { params: Promise<{ id: string 
   const isHost = view?.hostUserId === me.user.id;
   const party = useMemo(() => (view ? (view.profileIds.map((pid) => me.profiles.find((p) => p.id === pid)).filter(Boolean) as Profile[]) : []), [view, me.profiles]);
   // Profiles this device votes for: your own, plus login-less profiles if you're the host.
-  const mine = party.filter((p) => p.userId === me.user.id || (isHost && !p.userId));
+  const mine = party.filter((p) => p.userId === me.user.id || (!p.userId && p.ownerUserId === me.user.id));
 
   const count = view?.picks.length || 3;
   const slots: Slot[] = useMemo(() => {

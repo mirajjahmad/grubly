@@ -41,7 +41,7 @@ function Survey({ me, profile, refresh }: { me: Me; profile: Profile; refresh: (
   const [locOpen, setLocOpen] = useState(false);
   const [saving, setSaving] = useState(false);
   // Decided once, so the step list doesn't shift after the address gets saved.
-  const [askLocation] = useState(me.household.lat == null);
+  const [askLocation] = useState(me.settings.lat == null);
 
   const isGuest = profile.userId !== me.user.id;
     const name = profile.name;
@@ -77,9 +77,9 @@ function Survey({ me, profile, refresh }: { me: Me; profile: Profile; refresh: (
             body: (
               <div className="rounded-3xl bg-white p-6 text-center shadow-card">
                 <div className="mb-3 text-5xl">📍</div>
-                <p className="mb-4 font-semibold">{me.household.address ?? "No address yet"}</p>
+                <p className="mb-4 font-semibold">{me.settings.address ?? "No address yet"}</p>
                 <Button onClick={() => setLocOpen(true)}>
-                  <MapPin className="size-4" /> {me.household.address ? "Change address" : "Set address"}
+                  <MapPin className="size-4" /> {me.settings.address ? "Change address" : "Set address"}
                 </Button>
               </div>
             ),
@@ -135,7 +135,7 @@ function Survey({ me, profile, refresh }: { me: Me; profile: Profile; refresh: (
       for (const line of notes.split("\n").map((l) => l.trim()).filter((l) => l.length > 1)) {
         await api(`/api/profiles/${profile.id}`, { method: "PATCH", body: { addNote: line.slice(0, 200) } });
       }
-      router.replace(isGuest ? "/crew" : "/");
+      router.replace(isGuest ? "/people" : "/");
     } finally {
       setSaving(false);
     }

@@ -3,6 +3,7 @@
 import { motion } from "framer-motion";
 import { CUISINES, DIETARY } from "@/lib/cuisines";
 import type { Baseline, DiningMode } from "@/lib/types";
+import { MAX_MI, miToKm, sliderMi } from "@/lib/units";
 import { Chip, cx, Dial } from "./ui";
 
 type Level = "love" | "like" | "none" | "dislike";
@@ -123,12 +124,12 @@ export function BudgetPicker({ value, onChange }: { value: Baseline; onChange: (
       </div>
       <Dial
         label="How far will you go?"
-        value={value.maxDistanceKm}
+        value={sliderMi(value.maxDistanceKm)}
         min={1}
-        max={25}
+        max={MAX_MI}
         step={1}
-        onChange={(v) => onChange({ ...value, maxDistanceKm: v })}
-        format={(v) => `${v} km`}
+        onChange={(v) => onChange({ ...value, maxDistanceKm: miToKm(v) })}
+        format={(v) => `${v} mi`}
         left="Around the corner"
         right="Road trip"
       />

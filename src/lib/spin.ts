@@ -5,7 +5,7 @@ import { db, schema } from "@/db";
 import { curate, hasClaude } from "./agents";
 import { cuisineEmoji, CUISINE_BY_KEY } from "./cuisines";
 import { demoPlaces } from "./demo-places";
-import { cachePlaces, getHousehold, getMoods, getProfiles, getRecentVisits, newId } from "./data";
+import { cachePlaces, getMoods, newId, usableProfiles, visitsFor } from "./data";
 import { BUCKET_LABEL, diversePick, jitter, scorePlaces, timeBucket, type EngineContext, type Scored } from "./engine";
 import { distanceKm, hasPlacesKey, scoutPlaces } from "./places";
 import type { Mood, Pick, Profile, SpinEvent } from "./types";
@@ -74,21 +74,18 @@ function fallbackCopy(s: Scored, party: Profile[], moods: Mood[], ctx: EngineCon
 
 /** Scout -> Taste -> Curate. Emits progress through `send`; throws on failure. */
 export async function runSpin(
-  user: { householdId: string },
+  user: { id: string },
   input: SpinInputT,
   send: (e: SpinEvent) => void = () => {},
 ): Promise<SpinResult> {
-    const [household, profiles, moods, visits] = await Promise.all([
-      getHousehold(user.householdId),
-      getProfiles(user.householdId),
-      getMoods(user.householdId),
-      getRecentVisits(user.householdId),
-    ]);
-    const party = profiles.filter((p) => input.profileIds.includes(p.id));
+    // Throws unless everyone in the party is you, your guest, a friend or a crewmate.
+    const party = await usableProfiles(user.id, input.profileIds);
     if (!party.length) throw new Error("Pick who's eating first");
+    const since = new Date(Date.now() - 120 * 86400_000).toISOString();
+    const [moods, visits] = await Promise.all([getMoods(user.id), visitsFor(party.map((p) => p.id), since)]);
 
     // 1. Scout
-    send({ type: "status", stage: "scout", message: `Scouting food near ${input.locationLabel || household.address || "you"}…` });
+    send({ type: "status", stage: "scout", message: `Scouting food near ${input.locationLabel || "you"}…` });
     const demo = !hasPlacesKey();
     const radius = Math.max(1, Math.min(input.dials.maxDistanceKm, 25));
     const raw = demo ? demoPlaces(input.lat, input.lng) : await scoutPlaces(input.lat, input.lng, radius);
@@ -161,7 +158,7 @@ export async function runSpin(
     await cachePlaces(shortlist.map((s) => s.place));
     await db.insert(schema.spins).values({
       id: spinId,
-      householdId: user.householdId,
+      userId: user.id,
       profileIds: party.map((p) => p.id),
       context: { ...ctx, craving: input.craving, lat: input.lat, lng: input.lng },
       pickIds: picks.map((p) => p.place.id),

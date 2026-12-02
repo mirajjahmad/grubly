@@ -5,7 +5,7 @@ import type { SpinContextRecord } from "@/db/schema";
 import { CUISINE_BY_KEY } from "./cuisines";
 import { extractMemories } from "./agents";
 import { BUCKET_LABEL, contextKeys, learn, placeFeatures } from "./engine";
-import { getCachedPlace, newId, toProfile } from "./data";
+import { getCachedPlace, newId, rawProfile } from "./data";
 import { distanceKm } from "./places";
 import type { Place } from "./types";
 
@@ -23,55 +23,52 @@ export async function resolvePlace(placeId: string, fallback?: { name: string; c
   return (await getCachedPlace(placeId)) ?? (fallback ? manualPlace(placeId, fallback.name, fallback.cuisines) : null);
 }
 
-async function visitCount(householdId: string, placeId: string) {
+/** How many times any of these people have been to this place. */
+async function visitCount(profileIds: string[], placeId: string) {
   const rows = await db
-    .select({ id: schema.visits.id })
+    .selectDistinct({ id: schema.visits.id })
     .from(schema.visits)
-    .where(and(eq(schema.visits.householdId, householdId), eq(schema.visits.placeId, placeId), eq(schema.visits.status, "done")));
+    .innerJoin(schema.visitProfiles, eq(schema.visitProfiles.visitId, schema.visits.id))
+    .where(and(inArray(schema.visitProfiles.profileId, profileIds), eq(schema.visits.placeId, placeId), eq(schema.visits.status, "done")));
   return rows.length;
 }
 
-/** Apply a reward to each profile's weights for this place in this context. */
+/** Apply a reward to each profile's weights for this place in this context. Callers check access first. */
 export async function applyLearning(args: {
-  householdId: string;
   profileIds: string[];
   place: Place;
   ctx: SpinContextRecord;
   reward: number;
 }) {
-  const { householdId, profileIds, place, ctx, reward } = args;
+  const { profileIds, place, ctx, reward } = args;
   if (!profileIds.length) return;
   const dist = ctx.lat != null && ctx.lng != null && place.lat ? distanceKm(ctx.lat, ctx.lng, place.lat, place.lng) : 3;
-  const features = placeFeatures(place, dist, await visitCount(householdId, place.id));
+  const features = placeFeatures(place, dist, await visitCount(profileIds, place.id));
   const keys = contextKeys(ctx);
-  const rows = await db
-    .select()
-    .from(schema.profiles)
-    .where(and(eq(schema.profiles.householdId, householdId), inArray(schema.profiles.id, profileIds)));
+  const rows = await db.select().from(schema.profiles).where(inArray(schema.profiles.id, profileIds));
   for (const row of rows) {
     const weights = learn(row.weights ?? {}, features, keys, reward);
     await db.update(schema.profiles).set({ weights }).where(eq(schema.profiles.id, row.id));
   }
 }
 
-/** Ask the Memory agent to turn free-text feedback into durable notes. */
+/** Ask the Memory agent to turn free-text feedback into durable notes, on profiles this user manages only. */
 export async function rememberFeedback(args: {
-  householdId: string;
+  userId: string;
   profileIds: string[];
   place: Place;
   ctx: SpinContextRecord;
   verb: string; // "Vetoed", "Rated 2★", ...
   text: string;
 }) {
-  const rows = await db
-    .select()
-    .from(schema.profiles)
-    .where(and(eq(schema.profiles.householdId, args.householdId), inArray(schema.profiles.id, args.profileIds)));
+  const rows = (await db.select().from(schema.profiles).where(inArray(schema.profiles.id, args.profileIds))).filter(
+    (r) => r.userId === args.userId || (r.userId == null && r.ownerUserId === args.userId),
+  );
   const cuisine = args.place.cuisines.map((c) => CUISINE_BY_KEY[c]?.label ?? c).join("/") || args.place.primaryLabel;
   const event = `${args.verb} "${args.place.name}" (${cuisine}${args.place.priceLevel ? ", " + "$".repeat(args.place.priceLevel) : ""}) — ${BUCKET_LABEL[args.ctx.bucket]}, ${args.ctx.weekend ? "weekend" : "weekday"}, ${args.ctx.mode}`;
   for (const row of rows) {
     try {
-      const notes = await extractMemories({ profile: toProfile(row), event, feedback: args.text });
+      const notes = await extractMemories({ profile: rawProfile(row), event, feedback: args.text });
       if (!notes.length) continue;
       const fresh = await db.query.profiles.findFirst({ where: eq(schema.profiles.id, row.id) });
       const existing = fresh?.notes ?? [];

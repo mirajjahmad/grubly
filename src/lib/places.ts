@@ -120,7 +120,11 @@ function toPlace(g: GPlace): Place | null {
   };
 }
 
-async function searchNearby(lat: number, lng: number, radiusM: number, includedTypes: string[], rank: "POPULARITY" | "DISTANCE") {
+// Types Google returns on places but rejects as search filters. Learned at runtime too (see below).
+const UNSEARCHABLE = new Set(["health_food_restaurant", "pancake_restaurant"]);
+
+async function searchNearby(lat: number, lng: number, radiusM: number, types: string[], rank: "POPULARITY" | "DISTANCE", retried = false): Promise<GPlace[]> {
+  const includedTypes = types.filter((t) => !UNSEARCHABLE.has(t));
   const res = await fetch("https://places.googleapis.com/v1/places:searchNearby", {
     method: "POST",
     headers: { "Content-Type": "application/json", "X-Goog-Api-Key": KEY()!, "X-Goog-FieldMask": FIELDS },
@@ -131,7 +135,17 @@ async function searchNearby(lat: number, lng: number, radiusM: number, includedT
       locationRestriction: { circle: { center: { latitude: lat, longitude: lng }, radius: Math.min(radiusM, 50000) } },
     }),
   });
-  if (!res.ok) throw new Error(`Places searchNearby failed (${res.status}): ${await res.text()}`);
+  if (!res.ok) {
+    const text = await res.text();
+    // Google rejects the whole request if any type isn't searchable; drop those and retry once.
+    const bad = text.match(/Unsupported types: ([^."]+)/)?.[1]?.split(",").map((t) => t.trim()).filter(Boolean);
+    if (res.status === 400 && bad?.length && !retried) {
+      bad.forEach((t) => UNSEARCHABLE.add(t));
+      console.warn(`Places: skipping unsupported search types ${bad.join(", ")}`);
+      return searchNearby(lat, lng, radiusM, types, rank, true);
+    }
+    throw new Error(`Places searchNearby failed (${res.status}): ${text}`);
+  }
   const json = (await res.json()) as { places?: GPlace[] };
   return json.places ?? [];
 }

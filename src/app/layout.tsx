@@ -1,5 +1,6 @@
 import type { Metadata, Viewport } from "next";
 import { Geist, Instrument_Serif } from "next/font/google";
+import { WebAnalytics } from "@/components/WebAnalytics";
 import "./globals.css";
 
 // Editorial serif for headlines (with a real italic), clean grotesk for everything else.
@@ -42,7 +43,10 @@ export const viewport: Viewport = {
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
     <html lang="en" className={`${display.variable} ${sans.variable} h-full antialiased`}>
-      <body className="min-h-full bg-cream font-body text-ink">{children}</body>
+      <body className="min-h-full bg-cream font-body text-ink">
+        {children}
+        <WebAnalytics />
+      </body>
     </html>
   );
 }

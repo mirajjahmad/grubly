@@ -2,6 +2,8 @@ import "server-only";
 import { createCipheriv, createDecipheriv, createHash, randomBytes } from "node:crypto";
 import { and, eq, gte, lt } from "drizzle-orm";
 import { cookies, headers } from "next/headers";
+import { unstable_rethrow } from "next/navigation";
+import { connection } from "next/server";
 import { jwtVerify, SignJWT } from "jose";
 import { db, schema } from "@/db";
 
@@ -38,11 +40,17 @@ export class HttpError extends Error {
   }
 }
 
-/** Wraps a route handler body, turning HttpErrors into JSON responses. */
+/**
+ * Wraps a route handler body, turning HttpErrors into JSON responses.
+ * Every API route is per-user, so it's always rendered at request time (never prerendered at
+ * build), and Next.js's own control-flow errors are passed through untouched.
+ */
 export async function handle(fn: () => Promise<Response>): Promise<Response> {
+  await connection();
   try {
     return await fn();
   } catch (e) {
+    unstable_rethrow(e);
     if (e instanceof HttpError) return Response.json({ error: e.message, code: e.code }, { status: e.status });
     console.error(e);
     return Response.json({ error: "Something went wrong" }, { status: 500 });

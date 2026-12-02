@@ -115,7 +115,7 @@ export function AppShell({ children }: { children: ReactNode }) {
             {NAV.map((n) => {
               const active = n.href === "/" ? pathname === "/" : pathname.startsWith(n.href);
               return (
-                <Link key={n.href} href={n.href} className={cx("flex flex-1 flex-col items-center gap-0.5 rounded-xl py-1.5 text-[11px] font-semibold", active ? "text-tangerine" : "text-muted")}>
+                <Link key={n.href} href={n.href} className={cx("flex flex-1 flex-col items-center gap-0.5 rounded-xl py-1.5 text-[11px] font-semibold", active ? "text-accent" : "text-muted")}>
                   <n.icon className="size-[22px]" strokeWidth={active ? 2.5 : 2} />
                   {n.label}
                 </Link>

@@ -1,7 +1,7 @@
 "use client";
 
 import { AnimatePresence, motion } from "framer-motion";
-import { Check, ChevronDown, Clock, MapPin, Navigation, RotateCcw, Sparkles, Star, ThumbsDown, Wand2, X } from "lucide-react";
+import { Check, ChevronDown, MapPin, Navigation, RotateCcw, Sparkles, Star, ThumbsDown, Wand2, X } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -273,21 +273,19 @@ export default function SpinPage() {
       {/* Top bar */}
       <header className="mb-5 flex flex-wrap items-center justify-between gap-3">
         <div>
-          <p className="text-sm font-semibold text-muted">{greeting()},</p>
-          <h1 className="text-3xl font-extrabold sm:text-4xl">{me.user.name.split(" ")[0]} 👋</h1>
+          <p className="text-sm text-muted">{new Date().toLocaleDateString([], { weekday: "long", month: "long", day: "numeric" })}</p>
+          <h1 className="text-4xl sm:text-5xl">
+            {greeting()}, <em>{me.user.name.split(" ")[0]}</em>
+          </h1>
         </div>
         <div className="flex items-center gap-2">
           <button
             onClick={() => setLocOpen(true)}
             className="flex max-w-[260px] items-center gap-2 rounded-full bg-white px-4 py-2.5 text-sm font-semibold shadow-card hover:shadow-pop cursor-pointer"
           >
-            <MapPin className="size-4 shrink-0 text-tangerine" />
+            <MapPin className="size-4 shrink-0 text-accent" />
             <span className="truncate">{loc?.label ?? "Set your location"}</span>
           </button>
-          <div className="hidden items-center gap-2 rounded-full bg-white px-4 py-2.5 text-sm font-semibold shadow-card sm:flex">
-            <Clock className="size-4 text-tangerine" />
-            {new Date().toLocaleDateString([], { weekday: "short", month: "short", day: "numeric" })}
-          </div>
         </div>
       </header>
 
@@ -300,9 +298,9 @@ export default function SpinPage() {
       <div className="grid gap-5 xl:grid-cols-12">
         {/* HERO */}
         <section className="xl:col-span-8">
-          <div className="relative overflow-clip rounded-[34px] bg-ink p-4 text-white shadow-pop sm:p-6">
-            <div className="pointer-events-none absolute -right-24 -top-24 size-80 rounded-full bg-tangerine/40 blur-3xl" />
-            <div className="pointer-events-none absolute -bottom-32 -left-16 size-72 rounded-full bg-[#FFC857]/20 blur-3xl" />
+          <div className="relative overflow-clip rounded-[28px] bg-ink p-4 text-white shadow-pop sm:p-6">
+            <div className="pointer-events-none absolute -right-24 -top-24 size-80 rounded-full bg-accent/40 blur-3xl" />
+            <div className="pointer-events-none absolute -bottom-32 -left-16 size-72 rounded-full bg-white/[0.06] blur-3xl" />
             <Burst show={burst} />
 
             <div className="relative mb-4 flex flex-wrap items-end justify-between gap-3">
@@ -313,7 +311,7 @@ export default function SpinPage() {
                 <h2 className="text-2xl font-extrabold sm:text-3xl">
                   <AnimatePresence mode="wait">
                     <motion.span key={teaser ?? "q"} initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -8 }} className="block">
-                      {teaser && stage === "done" ? teaser : busy ? "Spinning up something good…" : "Can't decide? Let's spin."}
+                      {teaser && stage === "done" ? teaser : busy ? <>Spinning up something <em>good</em>…</> : <>Can&apos;t decide? Let&apos;s <em>spin</em>.</>}
                     </motion.span>
                   </AnimatePresence>
                 </h2>
@@ -329,7 +327,7 @@ export default function SpinPage() {
                       key={s.key}
                       className={cx(
                         "flex items-center gap-1 rounded-full px-2.5 py-1 text-xs font-bold transition",
-                        doneStage ? "bg-mint text-mint-ink" : active ? "animate-pulse-soft bg-tangerine text-white" : "bg-white/10 text-white/50",
+                        doneStage ? "bg-mint text-mint-ink" : active ? "animate-pulse-soft bg-accent text-white" : "bg-white/10 text-white/50",
                       )}
                     >
                       <span>{doneStage ? "✓" : s.emoji}</span>
@@ -395,7 +393,7 @@ export default function SpinPage() {
         {/* CONTROLS */}
         <aside className="space-y-4 xl:col-span-4">
           <Card className="p-5">
-            <h3 className="mb-3 text-lg font-bold">Who&apos;s eating?</h3>
+            <h3 className="mb-3 text-xl">Who&apos;s eating?</h3>
             {me.crews.length ? (
               <div className="no-scrollbar -mx-1 mb-2 flex gap-2 overflow-x-auto px-1 pb-1">
                 {me.crews.map((c) => {
@@ -429,7 +427,7 @@ export default function SpinPage() {
               </p>
             ) : null}
 
-            <h3 className="mb-3 mt-5 text-lg font-bold">How are we eating?</h3>
+            <h3 className="mb-3 mt-5 text-xl">How are we eating?</h3>
             <Segmented
               value={mode}
               onChange={setMode}
@@ -441,8 +439,8 @@ export default function SpinPage() {
             />
 
             <div className="mb-3 mt-5 flex items-center justify-between">
-              <h3 className="text-lg font-bold">What&apos;s the mood?</h3>
-              <Link href="/tuner" className="text-xs font-semibold text-tangerine hover:underline">
+              <h3 className="text-xl">What&apos;s the mood?</h3>
+              <Link href="/tuner" className="text-xs font-semibold text-accent hover:underline">
                 Edit moods
               </Link>
             </div>
@@ -455,10 +453,10 @@ export default function SpinPage() {
               ))}
             </div>
 
-            <h3 className="mb-1 mt-5 text-lg font-bold">Craving anything?</h3>
+            <h3 className="mb-1 mt-5 text-xl">Craving anything?</h3>
             <p className="mb-2 text-xs text-muted">Just for this spin. For a vibe you&apos;ll reuse, make it a mood.</p>
-            <div className="flex items-center gap-2 rounded-2xl border border-line bg-cream px-4 focus-within:border-tangerine">
-              <Wand2 className="size-4 shrink-0 text-tangerine" />
+            <div className="flex items-center gap-2 rounded-2xl border border-line bg-cream px-4 focus-within:border-accent">
+              <Wand2 className="size-4 shrink-0 text-accent" />
               <input
                 value={craving}
                 onChange={(e) => setCraving(e.target.value)}
@@ -480,7 +478,7 @@ export default function SpinPage() {
                       <>
                         <span className="font-semibold text-muted">Leaning toward</span>
                         {cravingParse.labels.map((l) => (
-                          <span key={l} className="rounded-full bg-tangerine-soft px-2 py-1 font-semibold text-tangerine-dark">
+                          <span key={l} className="rounded-full bg-accent-soft px-2 py-1 font-semibold text-accent-dark">
                             {l}
                           </span>
                         ))}
@@ -541,7 +539,7 @@ export default function SpinPage() {
                     <label className="block">
                       <div className="mb-2 flex justify-between text-sm font-semibold">
                         <span>Max distance</span>
-                        <span className="text-tangerine-dark">{sliderMi(dials.maxDistanceKm)} mi</span>
+                        <span className="text-accent-dark">{sliderMi(dials.maxDistanceKm)} mi</span>
                       </div>
                       <input
                         type="range"
@@ -555,7 +553,7 @@ export default function SpinPage() {
                       />
                     </label>
                     <p className="text-xs text-muted">
-                      These reset next time. To change the defaults, use the <Link href="/tuner" className="font-semibold text-tangerine">Tuner</Link>.
+                      These reset next time. To change the defaults, use the <Link href="/tuner" className="font-semibold text-accent">Tuner</Link>.
                     </p>
                   </div>
                 </motion.div>
@@ -676,7 +674,7 @@ function RateRecent() {
   };
   return (
     <Card className="p-5" id="rate-recent">
-      <h3 className="text-lg font-bold">How was it? 🍽️</h3>
+      <h3 className="text-xl">How was it? 🍽️</h3>
       <p className="mb-3 text-sm text-muted">Rate your recent picks so Grubly gets smarter.</p>
       <div className="space-y-3">
         {visits.map((v) => (

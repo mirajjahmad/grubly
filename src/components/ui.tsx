@@ -21,13 +21,13 @@ export function Button({
       {...rest}
       disabled={rest.disabled || loading}
       className={cx(
-        "inline-flex shrink-0 items-center justify-center gap-2 whitespace-nowrap rounded-full font-semibold transition active:scale-[0.97] disabled:opacity-50 disabled:pointer-events-none cursor-pointer select-none",
+        "inline-flex shrink-0 items-center justify-center gap-2 whitespace-nowrap rounded-full font-medium tracking-[-0.005em] transition active:scale-[0.97] disabled:opacity-50 disabled:pointer-events-none cursor-pointer select-none",
         size === "sm" && "h-9 px-4 text-sm",
         size === "md" && "h-11 px-5 text-[15px]",
         size === "lg" && "h-14 px-7 text-base",
-        variant === "primary" && "bg-tangerine text-white shadow-glow hover:bg-tangerine-dark",
+        variant === "primary" && "btn-accent bg-accent text-white shadow-glow",
         variant === "dark" && "bg-ink text-white hover:bg-ink-soft",
-        variant === "soft" && "bg-tangerine-soft text-tangerine-dark hover:bg-[#ffdccb]",
+        variant === "soft" && "bg-accent-soft text-accent hover:bg-[#f6dcda]",
         variant === "ghost" && "text-ink-soft hover:bg-black/5",
         variant === "outline" && "border border-line bg-white text-ink hover:border-ink/20",
         className,
@@ -41,7 +41,7 @@ export function Button({
 
 export function Card({ className, children, ...rest }: { className?: string; children: ReactNode } & React.HTMLAttributes<HTMLDivElement>) {
   return (
-    <div {...rest} className={cx("rounded-[28px] bg-card shadow-card", className)}>
+    <div {...rest} className={cx("rounded-[24px] bg-card shadow-card", className)}>
       {children}
     </div>
   );
@@ -51,7 +51,7 @@ export function SectionTitle({ title, hint, action }: { title: string; hint?: st
   return (
     <div className="mb-3 flex items-end justify-between gap-3">
       <div>
-        <h3 className="text-lg font-bold">{title}</h3>
+        <h3 className="text-xl">{title}</h3>
         {hint ? <p className="text-sm text-muted">{hint}</p> : null}
       </div>
       {action}
@@ -63,19 +63,19 @@ export function Chip({
   active,
   onClick,
   children,
-  tone = "tangerine",
+  tone = "ink",
   className,
   title,
 }: {
   active?: boolean;
   onClick?: () => void;
   children: ReactNode;
-  tone?: "tangerine" | "ink" | "mint" | "lilac" | "rose";
+  tone?: "accent" | "ink" | "mint" | "lilac" | "rose";
   className?: string;
   title?: string;
 }) {
   const on = {
-    tangerine: "bg-tangerine text-white border-tangerine",
+    accent: "bg-accent text-white border-accent",
     ink: "bg-ink text-white border-ink",
     mint: "bg-mint text-mint-ink border-mint-ink/30",
     lilac: "bg-lilac text-lilac-ink border-lilac-ink/30",
@@ -87,7 +87,7 @@ export function Chip({
       title={title}
       onClick={onClick}
       className={cx(
-        "inline-flex h-10 shrink-0 items-center gap-1.5 rounded-full border px-4 text-sm font-semibold transition active:scale-95 cursor-pointer",
+        "inline-flex h-10 shrink-0 items-center gap-1.5 rounded-full border px-4 text-sm font-medium transition active:scale-95 cursor-pointer",
         active ? on : "border-line bg-white text-ink-soft hover:border-ink/20",
         className,
       )}
@@ -109,7 +109,7 @@ export function Segmented<T extends string>({
   className?: string;
 }) {
   return (
-    <div className={cx("flex rounded-full bg-cream p-1", className)}>
+    <div className={cx("flex rounded-full border border-line bg-white p-1", className)}>
       {options.map((o) => (
         <button
           key={o.value}
@@ -156,7 +156,7 @@ export function Dial({
     <label className="block">
       <div className="mb-2 flex items-baseline justify-between">
         <span className="font-semibold">{label}</span>
-        {format ? <span className="text-sm font-semibold text-tangerine-dark">{format(value)}</span> : null}
+        {format ? <span className="text-sm font-semibold text-accent-dark">{format(value)}</span> : null}
       </div>
       <input
         type="range"
@@ -182,7 +182,7 @@ export function Toggle({ checked, onChange, label }: { checked: boolean; onChang
   return (
     <button type="button" onClick={() => onChange(!checked)} className="flex w-full items-center justify-between gap-3 cursor-pointer">
       <span className="font-semibold text-left">{label}</span>
-      <span className={cx("relative h-7 w-12 shrink-0 rounded-full transition", checked ? "bg-tangerine" : "bg-line")}>
+      <span className={cx("relative h-7 w-12 shrink-0 rounded-full transition", checked ? "bg-accent" : "bg-line")}>
         <motion.span layout className={cx("absolute top-1 size-5 rounded-full bg-white shadow", checked ? "right-1" : "left-1")} />
       </span>
     </button>
@@ -227,7 +227,7 @@ export function Modal({
             exit={{ y: 60, opacity: 0 }}
             transition={{ type: "spring", bounce: 0.2, duration: 0.45 }}
             className={cx(
-              "safe-bottom max-h-[92dvh] w-full overflow-y-auto rounded-t-[32px] bg-white p-6 shadow-pop sm:rounded-[32px]",
+              "safe-bottom max-h-[92dvh] w-full overflow-y-auto rounded-t-[28px] bg-white p-6 shadow-pop sm:rounded-[28px]",
               wide ? "sm:max-w-2xl" : "sm:max-w-md",
             )}
           >
@@ -300,7 +300,7 @@ export function Empty({ emoji, title, hint, children }: { emoji: string; title: 
   return (
     <div className="flex flex-col items-center px-6 py-10 text-center">
       <div className="mb-3 text-5xl">{emoji}</div>
-      <div className="font-display text-lg font-bold">{title}</div>
+      <div className="font-display text-xl font-bold">{title}</div>
       {hint ? <p className="mt-1 max-w-sm text-sm text-muted">{hint}</p> : null}
       {children ? <div className="mt-4">{children}</div> : null}
     </div>

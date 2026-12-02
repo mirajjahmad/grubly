@@ -28,7 +28,7 @@ function Verify() {
       <h1 className="text-2xl font-extrabold">{state === "ok" ? "Email confirmed" : state === "bad" ? "Link expired" : "Confirming…"}</h1>
       {state === "bad" ? <p className="mt-2 text-sm text-muted">That link has expired or was already used. You can send a new one from your account page.</p> : null}
       {state !== "working" ? (
-        <Link href="/" className="mt-5 inline-block font-semibold text-tangerine">
+        <Link href="/" className="mt-5 inline-block font-semibold text-accent">
           Go to Grubly
         </Link>
       ) : null}

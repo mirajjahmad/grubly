@@ -22,7 +22,7 @@ export function KindPicker({ value, onChange, compact }: { value: PlaceKind[]; o
       <div className="mt-2 flex items-center justify-between gap-2 text-xs text-muted">
         <span>Grocery stores, gas stations and other shops are never picked.</span>
         {!onlyRestaurants ? (
-          <button type="button" onClick={() => onChange(["restaurant"])} className="shrink-0 font-semibold text-tangerine hover:underline cursor-pointer">
+          <button type="button" onClick={() => onChange(["restaurant"])} className="shrink-0 font-semibold text-accent hover:underline cursor-pointer">
             Restaurants only
           </button>
         ) : null}

@@ -74,7 +74,7 @@ function TasteProfile({ profile, onSwitch }: { profile: Profile; onSwitch: (id: 
     <div className="mx-auto max-w-7xl">
       <header className="mb-6 flex flex-wrap items-end justify-between gap-4">
         <div>
-          <h1 className="text-3xl font-extrabold sm:text-4xl">Taste profile 💛</h1>
+          <h1 className="text-4xl sm:text-5xl">Taste <em>profile</em></h1>
           <p className="mt-1 text-muted">Your baseline, plus everything Grubly has picked up along the way.</p>
         </div>
         {me.profiles.filter((p) => p.editable).length > 1 ? (
@@ -127,7 +127,7 @@ function TasteProfile({ profile, onSwitch }: { profile: Profile; onSwitch: (id: 
             {insights && (insights.loves.length || insights.avoids.length) ? (
               <div className="space-y-4">
                 {[
-                  { title: "Leaning into", items: insights.loves, color: "bg-tangerine" },
+                  { title: "Leaning into", items: insights.loves, color: "bg-accent" },
                   { title: "Steering away from", items: insights.avoids, color: "bg-rose-ink/60" },
                 ].map((g) =>
                   g.items.length ? (
@@ -170,7 +170,7 @@ function TasteProfile({ profile, onSwitch }: { profile: Profile; onSwitch: (id: 
                 value={note}
                 onChange={(e) => setNote(e.target.value)}
                 placeholder="e.g. Loves bubble tea on weekend afternoons"
-                className="h-11 flex-1 rounded-2xl border border-line bg-cream px-4 text-sm outline-none focus:border-tangerine"
+                className="h-11 flex-1 rounded-2xl border border-line bg-cream px-4 text-sm outline-none focus:border-accent"
               />
               <Button size="sm" className="h-11" disabled={note.trim().length < 2}>
                 Add
@@ -180,7 +180,7 @@ function TasteProfile({ profile, onSwitch }: { profile: Profile; onSwitch: (id: 
               <ul className="space-y-2">
                 {[...profile.notes].reverse().map((n) => (
                   <li key={n.id} className="group flex items-start gap-2 rounded-2xl bg-cream px-3 py-2.5 text-sm">
-                    {n.source === "agent" ? <Bot className="mt-0.5 size-4 shrink-0 text-lilac-ink" /> : <PenLine className="mt-0.5 size-4 shrink-0 text-tangerine" />}
+                    {n.source === "agent" ? <Bot className="mt-0.5 size-4 shrink-0 text-lilac-ink" /> : <PenLine className="mt-0.5 size-4 shrink-0 text-accent" />}
                     <span className="flex-1">{n.text}</span>
                     <button onClick={() => removeNote(n.id)} className="text-muted opacity-60 hover:text-rose-ink group-hover:opacity-100 cursor-pointer" aria-label="Remove note">
                       <Trash2 className="size-4" />

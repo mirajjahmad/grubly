@@ -107,8 +107,8 @@ export async function sendCode(userId: string, purpose: Purpose, channel: Channe
       to: target,
       subject: `${code} is your Grubly code`,
       text: `Your Grubly code is ${code}. It expires in ${CODE_MINUTES} minutes. If you didn't try to sign in, change your password.`,
-      html: `<div style="font-family:system-ui,sans-serif;max-width:420px;margin:auto;padding:24px;color:#1e1a16">
-        <div style="font-size:22px;font-weight:800;margin-bottom:16px">🎰 grubly</div>
+      html: `<div style="font-family:system-ui,sans-serif;max-width:420px;margin:auto;padding:24px;color:#141414">
+        <div style="font-family:Georgia,serif;font-size:26px;margin-bottom:16px">grubly</div>
         <p>Your code is</p><p style="font-size:34px;font-weight:800;letter-spacing:6px;margin:8px 0">${code}</p>
         <p style="color:#8a817a;font-size:13px">It expires in ${CODE_MINUTES} minutes. If you didn't try to sign in, change your password.</p></div>`,
       idempotencyKey: `otp/${base.id}`,

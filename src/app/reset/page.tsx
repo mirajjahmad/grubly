@@ -44,11 +44,11 @@ function Reset() {
         <div className="mb-3 text-5xl">🔐</div>
         <h1 className="text-2xl font-extrabold">Password updated</h1>
         <p className="mt-2 text-sm text-muted">You were signed out everywhere. Sign in with your new password.</p>
-        <Link href="/login" className="mt-5 inline-block font-semibold text-tangerine">Sign in</Link>
+        <Link href="/login" className="mt-5 inline-block font-semibold text-accent">Sign in</Link>
       </CenterCard>
     );
 
-  const input = "h-12 w-full rounded-2xl border border-line bg-cream px-4 outline-none focus:border-tangerine";
+  const input = "h-12 w-full rounded-2xl border border-line bg-cream px-4 outline-none focus:border-accent";
   return (
     <CenterCard>
       <h1 className="mb-1 text-2xl font-extrabold">Choose a new password</h1>

@@ -1,20 +1,22 @@
 import type { Metadata, Viewport } from "next";
-import { Bricolage_Grotesque, Plus_Jakarta_Sans } from "next/font/google";
+import { Geist, Instrument_Serif } from "next/font/google";
 import "./globals.css";
 
-const display = Bricolage_Grotesque({ variable: "--font-display", subsets: ["latin"] });
-const sans = Plus_Jakarta_Sans({ variable: "--font-body", subsets: ["latin"] });
+// Editorial serif for headlines (with a real italic), clean grotesk for everything else.
+const display = Instrument_Serif({ variable: "--font-display", subsets: ["latin"], weight: "400", style: ["normal", "italic"] });
+const sans = Geist({ variable: "--font-body", subsets: ["latin"] });
 
 export const metadata: Metadata = {
   title: "Grubly — stop deciding, start eating",
   description: "Grubly learns what you're in the mood for and spins up 1–3 places to eat.",
   manifest: "/manifest.webmanifest",
   appleWebApp: { capable: true, title: "Grubly", statusBarStyle: "default" },
-  icons: { icon: "/icon.svg", apple: "/icon.svg" },
+  // ?v= busts browsers' favicon cache when the mark changes.
+  icons: { icon: { url: "/icon.svg?v=2", type: "image/svg+xml" }, apple: "/icon.svg?v=2" },
 };
 
 export const viewport: Viewport = {
-  themeColor: "#F7F3EE",
+  themeColor: "#F9F8F7",
   width: "device-width",
   initialScale: 1,
   viewportFit: "cover",

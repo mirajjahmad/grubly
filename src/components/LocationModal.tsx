@@ -67,7 +67,7 @@ export function LocationModal({
         }}
         className="space-y-3"
       >
-        <div className="flex items-center gap-2 rounded-2xl border border-line bg-cream px-4 focus-within:border-tangerine">
+        <div className="flex items-center gap-2 rounded-2xl border border-line bg-cream px-4 focus-within:border-accent">
           <MapPin className="size-4 text-muted" />
           <input
             autoFocus

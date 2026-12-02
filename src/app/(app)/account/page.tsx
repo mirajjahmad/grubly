@@ -10,7 +10,7 @@ import { Button, Card, cx, Modal, SectionTitle } from "@/components/ui";
 import { api } from "@/lib/client";
 import { resendVerification } from "@/lib/verify-email";
 
-const input = "h-12 w-full rounded-2xl border border-line bg-cream px-4 outline-none focus:border-tangerine";
+const input = "h-12 w-full rounded-2xl border border-line bg-cream px-4 outline-none focus:border-accent";
 
 export default function AccountPage() {
   const { me, refresh, toast } = useApp();
@@ -33,7 +33,7 @@ export default function AccountPage() {
   return (
     <div className="mx-auto max-w-3xl">
       <header className="mb-6">
-        <h1 className="text-3xl font-extrabold sm:text-4xl">Account ⚙️</h1>
+        <h1 className="text-4xl sm:text-5xl">Your <em>account</em></h1>
         <p className="mt-1 text-muted">Your login, security and app settings.</p>
       </header>
 
@@ -54,7 +54,7 @@ export default function AccountPage() {
                 </span>
               ) : (
                 <button
-                  className="shrink-0 font-semibold text-tangerine hover:underline cursor-pointer"
+                  className="shrink-0 font-semibold text-accent hover:underline cursor-pointer"
                   onClick={async () => {
                     toast(await resendVerification());
                   }}
@@ -67,7 +67,7 @@ export default function AccountPage() {
           <div>
             <span className="mb-1.5 block text-sm font-semibold">Home base</span>
             <button onClick={() => setLocOpen(true)} className="flex w-full items-center gap-2 rounded-2xl border border-line bg-cream px-4 py-3 text-left text-sm hover:border-ink/20 cursor-pointer">
-              <MapPin className="size-4 shrink-0 text-tangerine" />
+              <MapPin className="size-4 shrink-0 text-accent" />
               <span className="truncate">{me.settings.address ?? "Not set"}</span>
             </button>
           </div>
@@ -319,7 +319,7 @@ function EnableTwoFactor({ onClose }: { onClose: () => void }) {
                 key={m.key}
                 disabled={!available(m.key)}
                 onClick={() => setMethod(m.key)}
-                className="flex w-full items-center gap-3 rounded-2xl border border-line bg-white p-3 text-left transition hover:border-tangerine disabled:opacity-40 disabled:hover:border-line cursor-pointer disabled:cursor-not-allowed"
+                className="flex w-full items-center gap-3 rounded-2xl border border-line bg-white p-3 text-left transition hover:border-accent disabled:opacity-40 disabled:hover:border-line cursor-pointer disabled:cursor-not-allowed"
               >
                 <span className="grid size-11 shrink-0 place-items-center rounded-xl bg-cream text-2xl">{m.icon}</span>
                 <span>
@@ -379,7 +379,7 @@ function EnableTwoFactor({ onClose }: { onClose: () => void }) {
           ) : (
             <p className="mb-3 text-sm text-muted">
               We sent a 6-digit code to <b>{setup.sentTo}</b>. It expires in 10 minutes.{" "}
-              <button className="font-semibold text-tangerine hover:underline cursor-pointer" onClick={() => start(method)}>
+              <button className="font-semibold text-accent hover:underline cursor-pointer" onClick={() => start(method)}>
                 Resend
               </button>
             </p>

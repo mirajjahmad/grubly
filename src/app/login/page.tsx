@@ -9,7 +9,7 @@ import { Button, cx, Segmented } from "@/components/ui";
 import { api } from "@/lib/client";
 
 const FLOATERS = ["🍕", "🍣", "🌮", "🍜", "🍔", "🥗", "🍨", "🥟", "🍛", "🧋", "🥐", "🍩"];
-const input = "h-12 w-full rounded-2xl border border-line bg-cream px-4 outline-none transition focus:border-tangerine focus:bg-white";
+const input = "h-12 w-full rounded-2xl border border-line bg-cream px-4 outline-none transition focus:border-accent focus:bg-white";
 
 export default function LoginPage() {
   return (
@@ -98,16 +98,16 @@ function Login() {
   return (
     <div className="grid min-h-dvh lg:grid-cols-2">
       <div className="relative hidden overflow-hidden bg-ink p-12 text-white lg:flex lg:flex-col lg:justify-between">
-        <div className="absolute -right-32 -top-32 size-[28rem] rounded-full bg-tangerine/50 blur-3xl" />
-        <div className="absolute -bottom-40 -left-20 size-96 rounded-full bg-[#FFC857]/25 blur-3xl" />
+        <div className="absolute -right-32 -top-32 size-[28rem] rounded-full bg-accent/50 blur-3xl" />
+        <div className="absolute -bottom-40 -left-20 size-96 rounded-full bg-white/[0.06] blur-3xl" />
         <div className="relative">
           <Logo size={44} withText />
         </div>
         <div className="relative">
-          <h1 className="text-6xl font-extrabold leading-[1.02]">
+          <h1 className="text-7xl leading-[0.98]">
             Stop deciding.
             <br />
-            <span className="text-tangerine">Start eating.</span>
+            <em>Start eating.</em>
           </h1>
           <p className="mt-5 max-w-md text-lg text-white/70">
             Grubly learns what you like, when you like it, and spins up 1–3 places worth going to. No more endless scrolling.
@@ -126,8 +126,8 @@ function Login() {
         <div className="w-full max-w-md">
           <div className="mb-8 lg:hidden">
             <Logo size={44} withText />
-            <h1 className="mt-6 text-4xl font-extrabold leading-tight">
-              Stop deciding. <span className="text-tangerine">Start eating.</span>
+            <h1 className="mt-6 text-5xl leading-[1.02]">
+              Stop deciding. <em>Start eating.</em>
             </h1>
           </div>
 
@@ -164,7 +164,7 @@ function Login() {
                   label="Password"
                   action={
                     mode === "login" ? (
-                      <button type="button" onClick={() => { setStep("forgot"); setErr(null); }} className="text-xs font-semibold text-tangerine hover:underline cursor-pointer">
+                      <button type="button" onClick={() => { setStep("forgot"); setErr(null); }} className="text-xs font-semibold text-accent hover:underline cursor-pointer">
                         Forgot password?
                       </button>
                     ) : (
@@ -233,7 +233,7 @@ function Login() {
                         setTimeout(() => setResent(false), 30000);
                       })
                     }
-                    className="font-semibold text-tangerine hover:underline disabled:text-muted disabled:no-underline cursor-pointer"
+                    className="font-semibold text-accent hover:underline disabled:text-muted disabled:no-underline cursor-pointer"
                   >
                     {resent ? "Sent! Wait a moment" : "Send a new code"}
                   </button>
@@ -243,7 +243,7 @@ function Login() {
                 <button type="button" onClick={() => { setStep("form"); setCode(""); setErr(null); }} className="flex items-center gap-1 font-semibold text-muted hover:text-ink cursor-pointer">
                   <ArrowLeft className="size-4" /> Back
                 </button>
-                <button type="button" onClick={() => { setUseRecovery((u) => !u); setCode(""); setErr(null); }} className="font-semibold text-tangerine hover:underline cursor-pointer">
+                <button type="button" onClick={() => { setUseRecovery((u) => !u); setCode(""); setErr(null); }} className="font-semibold text-accent hover:underline cursor-pointer">
                   {useRecovery ? "Use my normal code" : "Can't get a code? Use a recovery code"}
                 </button>
               </div>

@@ -56,7 +56,7 @@ export default function PeoplePage() {
     <div className="mx-auto max-w-6xl">
       <header className="mb-6 flex flex-wrap items-end justify-between gap-3">
         <div>
-          <h1 className="text-3xl font-extrabold sm:text-4xl">People 👯</h1>
+          <h1 className="text-4xl sm:text-5xl">Your <em>people</em></h1>
           <p className="mt-1 text-muted">Crews for every kind of gathering, friends you can add to any of them, and guests without accounts.</p>
         </div>
         <div className="flex gap-2">
@@ -223,7 +223,7 @@ export default function PeoplePage() {
                     <Avatar emoji={g.emoji} color={g.color} size={32} /> <span className="truncate">{g.name}</span>
                   </span>
                   <span className="flex shrink-0 gap-3 text-xs font-semibold">
-                    <Link href={`/onboarding?profile=${g.id}`} className="text-tangerine hover:underline">
+                    <Link href={`/onboarding?profile=${g.id}`} className="text-accent hover:underline">
                       {g.onboarded ? "Survey" : "✨ Take survey"}
                     </Link>
                     <button onClick={() => setEditProfile(g)} className="text-muted hover:text-ink cursor-pointer">
@@ -267,7 +267,7 @@ export default function PeoplePage() {
           value={guestName}
           onChange={(e) => setGuestName(e.target.value)}
           placeholder="Their name"
-          className="mb-4 h-12 w-full rounded-2xl border border-line bg-cream px-4 outline-none focus:border-tangerine"
+          className="mb-4 h-12 w-full rounded-2xl border border-line bg-cream px-4 outline-none focus:border-accent"
         />
         <Button className="w-full" disabled={!guestName.trim()} onClick={addGuest}>
           <Sparkles className="size-4" /> Add & take their survey
@@ -364,7 +364,7 @@ function CrewModal({ crew, onClose, onSaved }: { crew: Partial<Crew> | null; onC
         value={name}
         onChange={(e) => setName(e.target.value)}
         placeholder="e.g. Date nights, Roommates, Work lunch"
-        className="mb-4 h-12 w-full rounded-2xl border border-line bg-cream px-4 font-display text-lg font-bold outline-none focus:border-tangerine"
+        className="mb-4 h-12 w-full rounded-2xl border border-line bg-cream px-4 font-display text-xl font-bold outline-none focus:border-accent"
       />
       <div className="mb-5 grid grid-cols-6 gap-2">
         {CREW_EMOJIS.map((e) => (
@@ -437,10 +437,10 @@ function EditGuest({ profile, onClose, onSaved }: { profile: Profile; onClose: (
       <div className="mb-4 flex justify-center">
         <Avatar emoji={emoji} color={color} size={84} />
       </div>
-      <input value={name} onChange={(e) => setName(e.target.value)} className="mb-4 h-12 w-full rounded-2xl border border-line bg-cream px-4 font-semibold outline-none focus:border-tangerine" />
+      <input value={name} onChange={(e) => setName(e.target.value)} className="mb-4 h-12 w-full rounded-2xl border border-line bg-cream px-4 font-semibold outline-none focus:border-accent" />
       <div className="mb-4 grid grid-cols-6 gap-2">
         {EMOJIS.map((e) => (
-          <button key={e} onClick={() => setEmoji(e)} className={cx("grid aspect-square place-items-center rounded-xl text-2xl cursor-pointer", emoji === e ? "bg-tangerine-soft ring-2 ring-tangerine" : "bg-cream")}>
+          <button key={e} onClick={() => setEmoji(e)} className={cx("grid aspect-square place-items-center rounded-xl text-2xl cursor-pointer", emoji === e ? "bg-accent-soft ring-2 ring-accent" : "bg-cream")}>
             {e}
           </button>
         ))}

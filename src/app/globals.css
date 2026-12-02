@@ -1,32 +1,35 @@
 @import "tailwindcss";
 
 @theme {
-  --font-display: var(--font-display), ui-sans-serif, system-ui;
+  --font-display: var(--font-display), ui-serif, Georgia, serif;
   --font-body: var(--font-body), ui-sans-serif, system-ui;
 
-  --color-ink: #1e1a16;
-  --color-ink-soft: #3a332c;
-  --color-muted: #8a817a;
-  --color-line: #ece5dc;
-  --color-cream: #f7f3ee;
+  /* Chic, editorial palette: warm off-white paper, near-black ink, cherry-red accent. */
+  --color-ink: #141414;
+  --color-ink-soft: #2b2b2b;
+  --color-muted: #77756f;
+  --color-line: #e7e5e0;
+  --color-cream: #f9f8f7;
   --color-card: #ffffff;
-  --color-tangerine: #ff6a2b;
-  --color-tangerine-dark: #e8531a;
-  --color-tangerine-soft: #ffe9de;
-  --color-mint: #ddf4e7;
-  --color-mint-ink: #1f7a4c;
-  --color-lilac: #ece6ff;
-  --color-lilac-ink: #5b45c9;
-  --color-butter: #fff3c9;
-  --color-butter-ink: #8a6500;
-  --color-sky: #e0f0ff;
-  --color-sky-ink: #1d5f9e;
-  --color-rose: #ffe3e6;
-  --color-rose-ink: #b4233c;
+  --color-accent: #c8141f;
+  --color-accent-dark: #9e0f1b;
+  --color-accent-soft: #fbeceb;
+  /* Quiet supporting tints (status chips, stats) */
+  --color-mint: #eaf3ed;
+  --color-mint-ink: #2d6a46;
+  --color-lilac: #efeef8;
+  --color-lilac-ink: #48469a;
+  --color-butter: #f6f1e4;
+  --color-butter-ink: #7a5d14;
+  --color-sky: #f0eeeb;
+  --color-sky-ink: #4a4641;
+  --color-rose: #f6ece6;
+  --color-rose-ink: #8f3b22;
 
-  --shadow-card: 0 1px 2px rgb(30 26 22 / 0.04), 0 10px 30px -14px rgb(30 26 22 / 0.18);
-  --shadow-pop: 0 2px 6px rgb(30 26 22 / 0.08), 0 24px 60px -20px rgb(30 26 22 / 0.35);
-  --shadow-glow: 0 10px 40px -8px rgb(255 106 43 / 0.55);
+  /* Flat, hairline surfaces instead of heavy drop shadows */
+  --shadow-card: 0 0 0 1px rgb(20 20 20 / 0.06), 0 1px 2px rgb(20 20 20 / 0.04);
+  --shadow-pop: 0 0 0 1px rgb(20 20 20 / 0.06), 0 24px 60px -24px rgb(20 20 20 / 0.28);
+  --shadow-glow: inset 0 1px 0 rgb(255 255 255 / 0.24), 0 1px 2px rgb(90 0 10 / 0.25);
 
   --animate-reel: reel 0.9s linear infinite;
   --animate-wiggle: wiggle 0.5s ease-in-out;
@@ -55,35 +58,56 @@ body {
   font-family: var(--font-body);
 }
 
+body {
+  color: var(--color-ink);
+  -webkit-font-smoothing: antialiased;
+}
+
+/* Editorial serif headlines: always regular weight (a serif faked bold looks cheap),
+   with italic words for emphasis, e.g. "Tune the <em>wheel</em>". */
 h1, h2, h3, .font-display {
   font-family: var(--font-display);
-  letter-spacing: -0.02em;
+  font-weight: 400 !important;
+  letter-spacing: -0.015em;
+  line-height: 1.08;
+}
+h1 em, h2 em, h3 em, .font-display em {
+  font-style: italic;
+}
+
+/* Signature red button surface */
+.btn-accent {
+  background-image: linear-gradient(#d61f2a, #a8101b);
+}
+.btn-accent:hover {
+  background-image: linear-gradient(#e2303a, #b51521);
 }
 
 /* Range inputs styled as chunky dials */
 input[type="range"].dial {
   appearance: none;
-  height: 10px;
+  height: 4px;
   border-radius: 999px;
-  background: linear-gradient(to right, var(--color-tangerine) var(--fill, 50%), var(--color-line) var(--fill, 50%));
+  background: linear-gradient(to right, var(--color-accent) var(--fill, 50%), var(--color-line) var(--fill, 50%));
   outline: none;
 }
 input[type="range"].dial::-webkit-slider-thumb {
   appearance: none;
-  width: 26px;
-  height: 26px;
-  border-radius: 999px;
-  background: white;
-  border: 3px solid var(--color-tangerine);
-  box-shadow: 0 2px 8px rgb(0 0 0 / 0.15);
-  cursor: grab;
-}
-input[type="range"].dial::-moz-range-thumb {
   width: 22px;
   height: 22px;
   border-radius: 999px;
   background: white;
-  border: 3px solid var(--color-tangerine);
+  border: 1px solid rgb(20 20 20 / 0.12);
+  box-shadow: 0 1px 3px rgb(0 0 0 / 0.18);
+  cursor: grab;
+}
+input[type="range"].dial::-moz-range-thumb {
+  width: 20px;
+  height: 20px;
+  border-radius: 999px;
+  background: white;
+  border: 1px solid rgb(20 20 20 / 0.12);
+  box-shadow: 0 1px 3px rgb(0 0 0 / 0.18);
   cursor: grab;
 }
 

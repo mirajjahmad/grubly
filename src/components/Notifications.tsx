@@ -95,7 +95,7 @@ export function NotificationSettings() {
         </div>
       ) : state === "needs-install" ? (
         <p className="flex items-start gap-2">
-          <Share className="mt-0.5 size-4 shrink-0 text-tangerine" />
+          <Share className="mt-0.5 size-4 shrink-0 text-accent" />
           On iPhone, first tap Share → <b>Add to Home Screen</b>, open Grubly from there, then turn notifications on.
         </p>
       ) : state === "denied" ? (

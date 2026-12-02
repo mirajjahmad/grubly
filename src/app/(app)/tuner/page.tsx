@@ -49,7 +49,7 @@ export default function TunerPage() {
   return (
     <div className="mx-auto max-w-6xl">
       <header className="mb-6">
-        <h1 className="text-3xl font-extrabold sm:text-4xl">Tune the wheel 🎛️</h1>
+        <h1 className="text-4xl sm:text-5xl">Tune the <em>wheel</em></h1>
         <p className="mt-1 text-muted">Set how the spinner behaves by default, and build moods you can tap before a spin.</p>
       </header>
 
@@ -117,7 +117,7 @@ export default function TunerPage() {
                     <div className="flex items-center gap-3">
                       <span className="grid size-12 place-items-center rounded-2xl bg-white text-2xl shadow-card">{m.emoji}</span>
                       <div>
-                        <div className="font-display text-lg font-bold">{m.name}</div>
+                        <div className="font-display text-xl font-bold">{m.name}</div>
                         <div className="text-xs text-muted">{Object.keys(m.boosts).length} boosts</div>
                       </div>
                     </div>
@@ -191,7 +191,7 @@ function MoodEditor({ mood, onClose, onSaved }: { mood: Partial<Mood> | null; on
               onClick={() => cycle(f.key)}
               className={cx(
                 "relative rounded-full border px-3 py-1.5 text-sm font-semibold transition cursor-pointer",
-                v > 0 ? "border-tangerine bg-tangerine-soft text-tangerine-dark" : v < 0 ? "border-rose-ink/30 bg-rose text-rose-ink" : "border-line bg-white text-ink-soft",
+                v > 0 ? "border-accent bg-accent-soft text-accent-dark" : v < 0 ? "border-rose-ink/30 bg-rose text-rose-ink" : "border-line bg-white text-ink-soft",
               )}
             >
               {f.label}
@@ -209,21 +209,21 @@ function MoodEditor({ mood, onClose, onSaved }: { mood: Partial<Mood> | null; on
         <input
           value={m.emoji ?? ""}
           onChange={(e) => setM({ ...m, emoji: e.target.value })}
-          className="h-14 w-16 rounded-2xl border border-line bg-cream text-center text-3xl outline-none focus:border-tangerine"
+          className="h-14 w-16 rounded-2xl border border-line bg-cream text-center text-3xl outline-none focus:border-accent"
           aria-label="Emoji"
         />
         <input
           value={m.name ?? ""}
           onChange={(e) => setM({ ...m, name: e.target.value })}
           placeholder="Mood name, e.g. Rainy day"
-          className="h-14 flex-1 rounded-2xl border border-line bg-cream px-4 font-display text-lg font-bold outline-none focus:border-tangerine"
+          className="h-14 flex-1 rounded-2xl border border-line bg-cream px-4 font-display text-xl font-bold outline-none focus:border-accent"
         />
       </div>
       <textarea
         value={m.description ?? ""}
         onChange={(e) => setM({ ...m, description: e.target.value })}
         placeholder="Describe the vibe in plain words. The Curator reads this, e.g. “something warm we can eat on the couch”"
-        className="mb-5 h-20 w-full resize-none rounded-2xl border border-line bg-cream p-3 text-sm outline-none focus:border-tangerine"
+        className="mb-5 h-20 w-full resize-none rounded-2xl border border-line bg-cream p-3 text-sm outline-none focus:border-accent"
       />
       <p className="mb-3 text-xs font-semibold text-muted">Tap to boost: + / ++ / − (avoid)</p>
       {group("Vibes", VIBE_FEATURES)}

@@ -47,7 +47,7 @@ export function CuisinePicker({ value, onChange }: { value: Baseline; onChange: 
               onClick={() => onChange(setLevel(value, c.key, CYCLE[(CYCLE.indexOf(lvl) + 1) % CYCLE.length]))}
               className={cx(
                 "relative flex flex-col items-center gap-1 rounded-2xl border-2 px-2 py-3 text-center transition cursor-pointer",
-                lvl === "love" && "border-tangerine bg-tangerine-soft",
+                lvl === "love" && "border-accent bg-accent-soft",
                 lvl === "like" && "border-mint-ink/40 bg-mint",
                 lvl === "dislike" && "border-rose-ink/30 bg-rose opacity-70",
                 lvl === "none" && "border-transparent bg-white shadow-card hover:border-line",

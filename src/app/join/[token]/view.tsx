@@ -46,7 +46,7 @@ export default function Join({ token }: { token: string }) {
         <div className="mb-3 text-5xl">🫥</div>
         <h1 className="text-2xl font-extrabold">Invite unavailable</h1>
         <p className="mt-2 text-sm text-muted">{preview.reason}</p>
-        <Link href="/" className="mt-5 inline-block font-semibold text-tangerine">Go to Grubly</Link>
+        <Link href="/" className="mt-5 inline-block font-semibold text-accent">Go to Grubly</Link>
       </CenterCard>
     );
 
@@ -57,7 +57,7 @@ export default function Join({ token }: { token: string }) {
       <h1 className="text-2xl font-extrabold">
         {preview.kind === "crew" ? (
           <>
-            {preview.inviterName} invited you to <span className="text-tangerine">{preview.crew?.name}</span>
+            {preview.inviterName} invited you to <span className="text-accent">{preview.crew?.name}</span>
           </>
         ) : (
           <>{preview.inviterName} wants to be food friends</>

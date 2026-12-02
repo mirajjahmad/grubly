@@ -1,8 +1,8 @@
 "use client";
 
-import { CalendarCheck, Check, Copy, ExternalLink, Minus, Phone, Plus } from "lucide-react";
-import { useMemo, useState } from "react";
-import { callScript, orderLinks } from "@/lib/links";
+import { CalendarCheck, Check, Copy, ExternalLink, Loader2, Minus, Phone, Plus } from "lucide-react";
+import { useEffect, useMemo, useState } from "react";
+import { callScript, orderLinks, type StorePages } from "@/lib/links";
 import type { DiningMode, Place } from "@/lib/types";
 import { Button, Modal, PlaceImage, Segmented } from "./ui";
 import { cuisineEmoji } from "@/lib/cuisines";
@@ -32,6 +32,26 @@ export function OrderSheet({
   const [party, setParty] = useState(Math.max(2, initialParty));
   const [when, setWhen] = useState<Date>(nextSlot);
   const [copied, setCopied] = useState(false);
+  // Direct store pages, looked up per place (the server caches them for everyone).
+  const [pages, setPages] = useState<{ key: string; links: StorePages }>({ key: "", links: {} });
+  const placeId = place && !place.demo ? place.id : null;
+  const wantsBooking = mode === "dinein" || Boolean(place?.reservable);
+  const providers = ["doordash", "ubereats", "grubhub", ...(wantsBooking ? ["opentable", "resy"] : [])].join(",");
+  const key = placeId ? `${placeId}|${providers}` : "";
+  useEffect(() => {
+    if (!key || !open || pages.key === key) return;
+    let live = true;
+    fetch(`/api/store-links?placeId=${encodeURIComponent(placeId!)}&providers=${providers}`)
+      .then((r) => (r.ok ? r.json() : { links: {} }))
+      .catch(() => ({ links: {} }))
+      .then((d: { links?: StorePages }) => {
+        if (live) setPages((prev) => ({ key, links: { ...(prev.key.startsWith(`${placeId}|`) ? prev.links : {}), ...d.links } }));
+      });
+    return () => {
+      live = false;
+    };
+  }, [key, open, pages.key, placeId, providers]);
+  const known = pages.key === key || pages.key.startsWith(`${placeId}|`) ? pages.links : null;
 
   const times = useMemo(() => {
     const base = nextSlot();
@@ -39,7 +59,8 @@ export function OrderSheet({
   }, []);
 
   if (!place) return null;
-  const links = orderLinks(place, mode, party, when);
+  const links = orderLinks(place, mode, party, when, known ?? {});
+  const looking = Boolean(placeId) && pages.key !== key;
   const script = callScript(place, mode, party, when, name);
   const primary = links.filter((l) => l.kind !== "info");
   const secondary = links.filter((l) => l.kind === "info");
@@ -57,7 +78,7 @@ export function OrderSheet({
       <div className="mb-5 flex items-center gap-4 rounded-3xl bg-cream p-3">
         <PlaceImage photo={place.photo} emoji={cuisineEmoji(place.cuisines)} name={place.name} className="size-16 shrink-0 rounded-2xl" />
         <div className="min-w-0">
-          <div className="truncate font-display text-lg font-bold">{place.name}</div>
+          <div className="truncate font-display text-xl font-bold">{place.name}</div>
           <div className="truncate text-sm text-muted">
             {place.primaryLabel}
             {place.address ? ` · ${place.address}` : ""}
@@ -96,7 +117,7 @@ export function OrderSheet({
           <label className="rounded-2xl border border-line p-3">
             <div className="text-xs font-semibold text-muted">Time</div>
             <select
-              className="mt-1 w-full bg-transparent font-display text-lg font-bold outline-none"
+              className="mt-1 w-full bg-transparent font-display text-xl font-bold outline-none"
               value={when.toISOString()}
               onChange={(e) => setWhen(new Date(e.target.value))}
             >
@@ -118,13 +139,13 @@ export function OrderSheet({
             href={l.href}
             target="_blank"
             rel="noopener noreferrer"
-            className="group flex items-center justify-between rounded-2xl border border-line bg-white px-4 py-3 transition hover:border-tangerine hover:bg-tangerine-soft"
+            className="group flex items-center justify-between rounded-2xl border border-line bg-white px-4 py-3 transition hover:border-accent hover:bg-accent-soft"
           >
             <div>
               <div className="font-bold">{l.label}</div>
-              <div className="text-xs text-muted">{l.hint}</div>
+              <div className="text-xs text-muted">{looking && !l.direct ? "Finding their page…" : l.hint}</div>
             </div>
-            <ExternalLink className="size-4 text-muted group-hover:text-tangerine" />
+            {looking && !l.direct ? <Loader2 className="size-4 animate-spin text-muted" /> : <ExternalLink className="size-4 text-muted group-hover:text-accent" />}
           </a>
         ))}
         {secondary.map((l) => (
@@ -141,7 +162,7 @@ export function OrderSheet({
       {place.phone ? (
         <div className="rounded-3xl bg-ink p-4 text-white">
           <div className="mb-2 flex items-center justify-between">
-            <div className="font-display text-lg font-bold">Rather call?</div>
+            <div className="font-display text-xl font-bold">Rather call?</div>
             <a href={`tel:${place.phone.replace(/[^\d+]/g, "")}`}>
               <Button size="sm">
                 <Phone className="size-4" /> {place.phone}

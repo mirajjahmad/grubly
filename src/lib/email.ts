@@ -85,11 +85,11 @@ export async function consumeEmailToken(token: string, kind: "verify" | "reset")
 }
 
 const wrap = (body: string) =>
-  `<div style="font-family:system-ui,sans-serif;max-width:480px;margin:auto;padding:24px;color:#1e1a16">
-    <div style="font-size:22px;font-weight:800;margin-bottom:16px">🎰 grubly</div>${body}
+  `<div style="font-family:system-ui,sans-serif;max-width:480px;margin:auto;padding:24px;color:#141414">
+    <div style="font-family:Georgia,serif;font-size:26px;margin-bottom:16px">grubly</div>${body}
     <p style="color:#8a817a;font-size:12px;margin-top:24px">If you didn't ask for this, you can ignore this email.</p></div>`;
 const button = (href: string, label: string) =>
-  `<p><a href="${href}" style="display:inline-block;background:#ff6a2b;color:#fff;padding:12px 20px;border-radius:999px;text-decoration:none;font-weight:700">${label}</a></p>`;
+  `<p><a href="${href}" style="display:inline-block;background:#c8141f;color:#fff;padding:12px 20px;border-radius:999px;text-decoration:none;font-weight:500">${label}</a></p>`;
 
 export async function sendVerifyEmail(origin: string, user: { id: string; email: string; name: string }) {
   const { token, tokenHash } = await issueEmailToken(user.id, "verify");

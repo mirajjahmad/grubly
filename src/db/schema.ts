@@ -234,6 +234,18 @@ export const placeCache = sqliteTable("place_cache", {
   fetchedAt: text("fetched_at").notNull().$defaultFn(now),
 });
 
+/** Exact store pages on delivery/booking sites, found by web search. url = null means "looked, not listed". */
+export const orderLinks = sqliteTable(
+  "order_links",
+  {
+    placeId: text("place_id").notNull(),
+    provider: text("provider").notNull(),
+    url: text("url"),
+    checkedAt: text("checked_at").notNull().$defaultFn(now),
+  },
+  (t) => [primaryKey({ columns: [t.placeId, t.provider] })],
+);
+
 // ---------------------------------------------------------------- notifications
 
 export const pushSubscriptions = sqliteTable("push_subscriptions", {

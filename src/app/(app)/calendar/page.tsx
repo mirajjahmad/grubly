@@ -74,7 +74,7 @@ export default function CalendarPage() {
     <div className="mx-auto max-w-7xl">
       <header className="mb-6 flex flex-wrap items-end justify-between gap-3">
         <div>
-          <h1 className="text-3xl font-extrabold sm:text-4xl">Food calendar 🗓️</h1>
+          <h1 className="text-4xl sm:text-5xl">Food <em>calendar</em></h1>
           <p className="mt-1 text-muted">Everywhere you&apos;ve eaten. Ratings here teach Grubly what hits.</p>
         </div>
         <Button onClick={() => setLogging(true)}>
@@ -84,7 +84,7 @@ export default function CalendarPage() {
 
       <div className="mb-5 grid grid-cols-2 gap-3 sm:grid-cols-4">
         {[
-          { label: "Meals this month", value: stats.meals, bg: "bg-tangerine-soft", fg: "text-tangerine-dark", emoji: "🍽️" },
+          { label: "Meals this month", value: stats.meals, bg: "bg-accent-soft", fg: "text-accent-dark", emoji: "🍽️" },
           { label: "Different places", value: stats.places, bg: "bg-mint", fg: "text-mint-ink", emoji: "📍" },
           { label: "Top cuisine", value: stats.top ? `${CUISINE_BY_KEY[stats.top]?.emoji} ${CUISINE_BY_KEY[stats.top]?.label}` : "–", bg: "bg-lilac", fg: "text-lilac-ink", emoji: "🏆" },
           { label: "Avg rating", value: stats.avg === "–" ? "–" : `${stats.avg} ★`, bg: "bg-butter", fg: "text-butter-ink", emoji: "⭐" },
@@ -137,7 +137,7 @@ export default function CalendarPage() {
                     isSel ? "bg-ink text-white" : outside ? "text-muted/50 hover:bg-cream" : "hover:bg-cream",
                   )}
                 >
-                  <span className={cx("grid size-6 place-items-center rounded-full text-xs font-bold", k === today && !isSel && "bg-tangerine text-white")}>{d.getDate()}</span>
+                  <span className={cx("grid size-6 place-items-center rounded-full text-xs font-bold", k === today && !isSel && "bg-accent text-white")}>{d.getDate()}</span>
                   <div className="mt-1 flex flex-wrap gap-0.5">
                     {vs.slice(0, 3).map((v) => (
                       <span key={v.id} title={v.placeName} className={cx("text-base leading-none sm:text-lg", v.status === "planned" && "opacity-50")}>
@@ -248,7 +248,7 @@ function VisitModal({ visit, onClose, onChanged }: { visit: Visit | null; onClos
         value={note}
         onChange={(e) => setNote(e.target.value)}
         placeholder="How was it? e.g. “fries were soggy for delivery, better to dine in”"
-        className="mb-4 h-20 w-full resize-none rounded-2xl border border-line bg-cream p-3 text-sm outline-none focus:border-tangerine"
+        className="mb-4 h-20 w-full resize-none rounded-2xl border border-line bg-cream p-3 text-sm outline-none focus:border-accent"
       />
       <div className="flex gap-2">
         <Button variant="ghost" className="text-rose-ink" onClick={del}>
@@ -312,7 +312,7 @@ function LogModal({ open, date, onClose, onSaved }: { open: boolean; date: Date;
           value={name}
           onChange={(e) => setName(e.target.value)}
           placeholder="Where did you eat?"
-          className="h-12 w-full rounded-2xl border border-line bg-cream px-4 font-semibold outline-none focus:border-tangerine"
+          className="h-12 w-full rounded-2xl border border-line bg-cream px-4 font-semibold outline-none focus:border-accent"
         />
         <div className="grid grid-cols-2 gap-3">
           <input type="date" value={day} onChange={(e) => setDay(e.target.value)} className="h-12 rounded-2xl border border-line bg-cream px-3 outline-none" />
@@ -341,7 +341,7 @@ function LogModal({ open, date, onClose, onSaved }: { open: boolean; date: Date;
             {me.profiles.map((p) => (
               <div key={p.id} className="flex items-center justify-between rounded-2xl bg-cream px-3 py-2">
                 <label className="flex items-center gap-2 font-semibold cursor-pointer">
-                  <input type="checkbox" className="size-4 accent-tangerine" checked={who.includes(p.id)} onChange={() => setWho((w) => (w.includes(p.id) ? w.filter((x) => x !== p.id) : [...w, p.id]))} />
+                  <input type="checkbox" className="size-4 accent-accent" checked={who.includes(p.id)} onChange={() => setWho((w) => (w.includes(p.id) ? w.filter((x) => x !== p.id) : [...w, p.id]))} />
                   <Avatar emoji={p.emoji} color={p.color} size={24} /> {p.name}
                 </label>
                 {who.includes(p.id) && p.editable ? <Stars value={ratings[p.id] ?? 0} onChange={(n) => setRatings({ ...ratings, [p.id]: n })} size={18} /> : null}

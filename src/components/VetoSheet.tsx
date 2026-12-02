@@ -66,7 +66,7 @@ export function VetoSheet({
         value={text}
         onChange={(e) => setText(e.target.value)}
         placeholder="Anything else? e.g. “only want sweets after 10pm”"
-        className="mb-4 h-20 w-full resize-none rounded-2xl border border-line bg-cream p-3 text-sm outline-none focus:border-tangerine"
+        className="mb-4 h-20 w-full resize-none rounded-2xl border border-line bg-cream p-3 text-sm outline-none focus:border-accent"
       />
       <div className="flex gap-2">
         <Button variant="outline" className="flex-1" onClick={() => onSubmit("", who)}>

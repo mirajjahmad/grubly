@@ -31,7 +31,7 @@ const PLACEHOLDER: ReelItem[] = ["🍕", "🍣", "🌮", "🍜", "🍔", "🥗",
 
 function Face({ item, final }: { item: ReelItem; final?: boolean }) {
   return (
-    <div className="relative h-full w-full overflow-hidden rounded-[22px]">
+    <div className="relative h-full w-full overflow-hidden rounded-[16px]">
       <PlaceImage photo={item.photo} emoji={item.emoji} name={item.name || item.emoji} className="absolute inset-0 h-full w-full" />
       {item.name ? (
         <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/80 via-black/40 to-transparent p-2.5 pt-10 sm:p-4 sm:pt-12">
@@ -80,7 +80,7 @@ function Reel({ slot, pool, index, onLanded }: { slot: Slot; pool: ReelItem[]; i
   );
 
   return (
-    <div ref={ref} className="reel-mask relative h-[clamp(190px,34vw,300px)] overflow-clip rounded-[24px] bg-[#2b241d] shadow-[inset_0_2px_16px_rgba(0,0,0,0.5)]">
+    <div ref={ref} className="reel-mask relative h-[clamp(190px,34vw,300px)] overflow-clip rounded-[20px] bg-[#1b1b1d] shadow-[inset_0_1px_12px_rgba(0,0,0,0.6)]">
       {slot.phase === "spinning" ? (
         <div className="animate-reel" style={{ animationDuration: `${0.5 + index * 0.08}s` }}>
           {[...loop, ...loop].map((it, i) => (
@@ -148,13 +148,13 @@ export function SlotMachine({
     return () => clearInterval(t);
   }, [spinning]);
   return (
-    <div className="relative rounded-[30px] bg-gradient-to-b from-[#3a2f25] to-[#231d17] p-3 shadow-[inset_0_1px_0_rgba(255,255,255,0.08)] sm:p-4">
+    <div className="relative rounded-[26px] bg-gradient-to-b from-[#232325] to-[#121214] p-3 ring-1 ring-white/10 shadow-[inset_0_1px_0_rgba(255,255,255,0.08)] sm:p-4">
       {/* marquee lights */}
       <div className="mb-3 flex justify-between px-2">
         {Array.from({ length: 14 }).map((_, i) => (
           <span
             key={i}
-            className={cx("size-2 rounded-full transition-colors duration-150", (i + tick) % 3 === 0 ? "bg-[#FFC857] shadow-[0_0_8px_#FFC857]" : "bg-white/15")}
+            className={cx("size-2 rounded-full transition-colors duration-150", (i + tick) % 3 === 0 ? "bg-white shadow-[0_0_8px_rgba(255,255,255,0.9)]" : "bg-white/15")}
           />
         ))}
       </div>

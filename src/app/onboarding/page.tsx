@@ -59,7 +59,7 @@ function Survey({ me, profile, refresh }: { me: Me; profile: Profile; refresh: (
               <button
                 key={e}
                 onClick={() => setEmoji(e)}
-                className={cx("grid aspect-square place-items-center rounded-2xl text-3xl transition cursor-pointer", emoji === e ? "bg-tangerine-soft ring-2 ring-tangerine" : "bg-white shadow-card hover:bg-line")}
+                className={cx("grid aspect-square place-items-center rounded-2xl text-3xl transition cursor-pointer", emoji === e ? "bg-accent-soft ring-2 ring-accent" : "bg-white shadow-card hover:bg-line")}
               >
                 {e}
               </button>
@@ -119,7 +119,7 @@ function Survey({ me, profile, refresh }: { me: Me; profile: Profile; refresh: (
           value={notes}
           onChange={(e) => setNotes(e.target.value)}
           placeholder={"Ice cream is always a yes after 10pm\nSushi only from places rated 4.5+\nHates waiting in lines"}
-          className="h-44 w-full resize-none rounded-3xl border border-line bg-white p-4 outline-none focus:border-tangerine"
+          className="h-44 w-full resize-none rounded-3xl border border-line bg-white p-4 outline-none focus:border-accent"
         />
       ),
     },
@@ -150,12 +150,12 @@ function Survey({ me, profile, refresh }: { me: Me; profile: Profile; refresh: (
         </span>
       </div>
       <div className="mb-8 h-2 overflow-hidden rounded-full bg-line">
-        <motion.div className="h-full rounded-full bg-tangerine" animate={{ width: `${((step + 1) / steps.length) * 100}%` }} />
+        <motion.div className="h-full rounded-full bg-accent" animate={{ width: `${((step + 1) / steps.length) * 100}%` }} />
       </div>
 
       <AnimatePresence mode="wait">
         <motion.div key={current.key} initial={{ opacity: 0, x: 30 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: -30 }} transition={{ duration: 0.25 }} className="flex-1">
-          <h1 className="text-3xl font-extrabold sm:text-4xl">{current.title}</h1>
+          <h1 className="text-4xl sm:text-5xl">{current.title}</h1>
           <p className="mb-6 mt-2 text-muted">{current.hint}</p>
           {current.body}
         </motion.div>

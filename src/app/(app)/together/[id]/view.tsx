@@ -104,7 +104,7 @@ export default function Together({ id }: { id: string }) {
     load();
   };
 
-  if (missing) return <Empty emoji="🫥" title="This group spin is gone" hint="It may have been cancelled."><Link href="/" className="font-semibold text-tangerine">Back to Spin</Link></Empty>;
+  if (missing) return <Empty emoji="🫥" title="This group spin is gone" hint="It may have been cancelled."><Link href="/" className="font-semibold text-accent">Back to Spin</Link></Empty>;
   if (!view) return <div className="grid min-h-[50vh] place-items-center text-5xl animate-wiggle">🎰</div>;
 
   const winner = view.picks.find((p) => p.place.id === view.winnerPlaceId) ?? null;
@@ -127,7 +127,7 @@ export default function Together({ id }: { id: string }) {
     <div className="mx-auto max-w-5xl">
       <header className="mb-5">
         <p className="text-sm font-semibold text-muted">Together mode · round {view.round}</p>
-        <h1 className="text-3xl font-extrabold sm:text-4xl">Group spin 💞</h1>
+        <h1 className="text-4xl sm:text-5xl">Group <em>spin</em></h1>
         <div className="mt-3 flex flex-wrap gap-2">
           {party.map((p) => {
             const done = view.picks.length > 0 && view.picks.every((pk) => view.votes[p.id]?.[pk.place.id] != null);
@@ -142,8 +142,8 @@ export default function Together({ id }: { id: string }) {
         </div>
       </header>
 
-      <div className="relative overflow-clip rounded-[34px] bg-ink p-4 text-white shadow-pop sm:p-6">
-        <div className="pointer-events-none absolute -right-24 -top-24 size-80 rounded-full bg-tangerine/40 blur-3xl" />
+      <div className="relative overflow-clip rounded-[28px] bg-ink p-4 text-white shadow-pop sm:p-6">
+        <div className="pointer-events-none absolute -right-24 -top-24 size-80 rounded-full bg-accent/40 blur-3xl" />
         <Burst show={burst} />
         <h2 className="relative mb-4 text-2xl font-extrabold sm:text-3xl">{headline}</h2>
         {view.status === "failed" ? (
@@ -280,7 +280,7 @@ function VoteCard({
             );
           })}
           {onPick ? (
-            <button onClick={onPick} className="w-full pt-1 text-center text-xs font-semibold text-muted hover:text-tangerine cursor-pointer">
+            <button onClick={onPick} className="w-full pt-1 text-center text-xs font-semibold text-muted hover:text-accent cursor-pointer">
               Host: just pick this one
             </button>
           ) : null}

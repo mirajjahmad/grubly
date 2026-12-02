@@ -1,7 +1,7 @@
 "use client";
 
 import { AnimatePresence, motion } from "framer-motion";
-import { Check, ChevronDown, Clock, MapPin, Navigation, RotateCcw, Sparkles, Star, ThumbsDown, Wand2 } from "lucide-react";
+import { Check, ChevronDown, Clock, MapPin, Navigation, RotateCcw, Sparkles, Star, ThumbsDown, Wand2, X } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -13,6 +13,7 @@ import { SlotMachine, type ReelItem, type Slot } from "@/components/SlotMachine"
 import { Avatar, Button, Card, Chip, cx, Segmented, Stars } from "@/components/ui";
 import { VetoSheet } from "@/components/VetoSheet";
 import { api, greeting } from "@/lib/client";
+import { parseCraving } from "@/lib/cravings";
 import type { Dials, DiningMode, Pick, SpinEvent, Visit } from "@/lib/types";
 
 type Stage = "scout" | "taste" | "curate" | "done";
@@ -44,6 +45,7 @@ export default function SpinPage() {
   const [mode, setMode] = useState<DiningMode>(saved?.mode ?? mine?.baseline.favoriteModes[0] ?? "delivery");
   const [moodIds, setMoodIds] = useState<string[]>([]);
   const [craving, setCraving] = useState("");
+  const cravingParse = useMemo(() => parseCraving(craving), [craving]);
   const [dials, setDials] = useState<Dials>(me.household.dials);
   const [showMore, setShowMore] = useState(false);
   const [loc, setLoc] = useState<Loc | null>(
@@ -416,15 +418,45 @@ export default function SpinPage() {
               ))}
             </div>
 
-            <div className="mt-5 flex items-center gap-2 rounded-2xl border border-line bg-cream px-4 focus-within:border-tangerine">
+            <h3 className="mb-1 mt-5 text-lg font-bold">Craving anything?</h3>
+            <p className="mb-2 text-xs text-muted">Just for this spin. For a vibe you&apos;ll reuse, make it a mood.</p>
+            <div className="flex items-center gap-2 rounded-2xl border border-line bg-cream px-4 focus-within:border-tangerine">
               <Wand2 className="size-4 shrink-0 text-tangerine" />
               <input
                 value={craving}
                 onChange={(e) => setCraving(e.target.value)}
-                placeholder="Craving anything? e.g. “something soupy”"
+                onKeyDown={(e) => e.key === "Enter" && !busy && spinAll()}
+                placeholder="e.g. “something soupy and spicy”"
                 className="h-12 w-full bg-transparent text-sm outline-none"
               />
+              {craving ? (
+                <button onClick={() => setCraving("")} className="text-muted hover:text-ink cursor-pointer" aria-label="Clear craving">
+                  <X className="size-4" />
+                </button>
+              ) : null}
             </div>
+            <AnimatePresence initial={false}>
+              {craving.trim() ? (
+                <motion.div initial={{ opacity: 0, height: 0 }} animate={{ opacity: 1, height: "auto" }} exit={{ opacity: 0, height: 0 }} className="overflow-hidden">
+                  <div className="flex flex-wrap items-center gap-1.5 pt-2 text-xs">
+                    {cravingParse.labels.length ? (
+                      <>
+                        <span className="font-semibold text-muted">Leaning toward</span>
+                        {cravingParse.labels.map((l) => (
+                          <span key={l} className="rounded-full bg-tangerine-soft px-2 py-1 font-semibold text-tangerine-dark">
+                            {l}
+                          </span>
+                        ))}
+                      </>
+                    ) : me.features.claude ? (
+                      <span className="text-muted">✨ The Curator will read this when you spin.</span>
+                    ) : (
+                      <span className="text-muted">Not sure what that means yet. Try words like soup, spicy, sweet, sushi, cheap or fancy.</span>
+                    )}
+                  </div>
+                </motion.div>
+              ) : null}
+            </AnimatePresence>
 
             <button onClick={() => setShowMore((s) => !s)} className="mt-4 flex w-full items-center justify-between text-sm font-semibold text-muted hover:text-ink cursor-pointer">
               Quick tweaks for this spin

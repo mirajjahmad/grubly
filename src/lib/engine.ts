@@ -7,6 +7,7 @@
 // certain mood" without anyone writing that rule down.
 
 import { CUISINE_BY_KEY } from "./cuisines";
+import { parseCraving } from "./cravings";
 import type { Baseline, Dials, DiningMode, Mood, Place, Profile, TimeBucket, Visit, Weights } from "./types";
 
 export function timeBucket(hour: number): TimeBucket {
@@ -131,7 +132,8 @@ export function scorePlaces(input: ScoreInput): Scored[] {
     const t = new Date(v.date).getTime();
     lastVisit.set(v.placeId, Math.max(lastVisit.get(v.placeId) ?? 0, t));
   }
-  const craving = input.craving?.toLowerCase() ?? "";
+  const craving = input.craving?.toLowerCase().trim() ?? "";
+  const cravingBoosts = parseCraving(craving).boosts;
 
   const out: Scored[] = [];
   for (const { place, distanceKm } of input.places) {
@@ -171,8 +173,10 @@ export function scorePlaces(input: ScoreInput): Scored[] {
     }
 
     if (craving) {
-      const hay = `${place.name} ${place.primaryLabel} ${place.cuisines.map((c) => CUISINE_BY_KEY[c]?.label ?? c).join(" ")}`.toLowerCase();
-      if (craving.split(/\W+/).some((w) => w.length > 3 && hay.includes(w))) s += 2.5;
+      // "something soupy" -> ramen/pho boosts; "sushi" -> sushi; plus a direct name match.
+      for (const [f, b] of Object.entries(cravingBoosts)) s += (features[f] ?? 0) * b;
+      const hay = `${place.name} ${place.primaryLabel}`.toLowerCase();
+      if (craving.split(/\W+/).some((w) => w.length > 3 && hay.includes(w))) s += 2;
     }
     out.push({ place, score: s, distanceKm, features, memberScores });
   }

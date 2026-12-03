@@ -225,3 +225,62 @@ export function distanceKm(aLat: number, aLng: number, bLat: number, bLng: numbe
     Math.sin(dLat / 2) ** 2 + Math.cos((aLat * Math.PI) / 180) * Math.cos((bLat * Math.PI) / 180) * Math.sin(dLng / 2) ** 2;
   return 2 * R * Math.asin(Math.sqrt(s));
 }
+
+// ---------------------------------------------------------------- autocomplete (typing suggestions)
+
+export type SuggestKind = "address" | "restaurant";
+export interface Suggestion {
+  id: string; // Google place id
+  main: string; // "Thai Diner"
+  secondary: string; // "186 Mott St, New York, NY"
+}
+
+// Food places to suggest when logging a meal (Autocomplete takes at most 5 types).
+const FOOD_TYPES = ["restaurant", "cafe", "bakery", "bar", "meal_takeaway"];
+
+/**
+ * Suggestions while typing. Pass the same session token to placeDetails() for the pick:
+ * Google bills the typing + pick as one session.
+ */
+export async function autocomplete(input: string, kind: SuggestKind, session: string, near?: { lat: number; lng: number }): Promise<Suggestion[]> {
+  if (!hasPlacesKey()) return [];
+  const body: Record<string, unknown> = { input, sessionToken: session, includeQueryPredictions: false };
+  if (kind === "restaurant") body.includedPrimaryTypes = FOOD_TYPES;
+  if (near) body.locationBias = { circle: { center: { latitude: near.lat, longitude: near.lng }, radius: kind === "restaurant" ? 20_000 : 50_000 } };
+  const res = await fetch("https://places.googleapis.com/v1/places:autocomplete", {
+    method: "POST",
+    headers: { "Content-Type": "application/json", "X-Goog-Api-Key": KEY()! },
+    body: JSON.stringify(body),
+  });
+  if (!res.ok) throw new Error(`Autocomplete failed (${res.status}): ${(await res.text()).slice(0, 200)}`);
+  const json = (await res.json()) as {
+    suggestions?: { placePrediction?: { placeId: string; structuredFormat?: { mainText?: { text: string }; secondaryText?: { text: string } }; text?: { text: string } } }[];
+  };
+  return (json.suggestions ?? []).flatMap((s) => {
+    const p = s.placePrediction;
+    if (!p) return [];
+    return [{ id: p.placeId, main: p.structuredFormat?.mainText?.text ?? p.text?.text ?? "", secondary: p.structuredFormat?.secondaryText?.text ?? "" }];
+  });
+}
+
+async function details(id: string, fieldMask: string, session?: string): Promise<GPlace | null> {
+  if (!hasPlacesKey() || !/^[\w-]+$/.test(id)) return null;
+  const url = `https://places.googleapis.com/v1/places/${id}${session ? `?sessionToken=${encodeURIComponent(session)}` : ""}`;
+  const res = await fetch(url, { headers: { "X-Goog-Api-Key": KEY()!, "X-Goog-FieldMask": fieldMask } });
+  if (res.status === 404) return null;
+  if (!res.ok) throw new Error(`Place details failed (${res.status})`);
+  return (await res.json()) as GPlace;
+}
+
+/** A picked address suggestion -> coordinates + a readable label. */
+export async function addressDetails(id: string, session?: string): Promise<{ lat: number; lng: number; label: string } | null> {
+  const g = await details(id, "formattedAddress,location", session);
+  return g?.location ? { lat: g.location.latitude, lng: g.location.longitude, label: g.formattedAddress ?? "" } : null;
+}
+
+/** A picked restaurant suggestion -> a full Place (kept even if it's not a kind Grubly would suggest). */
+export async function restaurantDetails(id: string, session?: string): Promise<Place | null> {
+  const g = await details(id, FIELDS.replaceAll("places.", ""), session);
+  if (!g) return null;
+  return toPlace(g) ?? toPlace({ ...g, primaryType: "restaurant", businessStatus: undefined });
+}

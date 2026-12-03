@@ -11,7 +11,7 @@ export interface Baseline {
   loves: string[]; // cuisine keys
   likes: string[];
   dislikes: string[];
-  dietary: string[]; // e.g. vegetarian, vegan, halal, gluten_free, no_pork, no_seafood
+  dietary: string[]; // e.g. vegetarian, vegan, halal, gluten_free, no_pork, no_beef, no_seafood
   spice: number; // 0..3
   priceMin: number; // 1..4
   priceMax: number; // 1..4
@@ -160,6 +160,7 @@ export interface Visit {
   mode: DiningMode;
   ratings: Record<string, number>;
   note: string | null;
+  dishes: string[];
   status: "planned" | "done" | "skipped";
   context: { bucket: TimeBucket; moodIds: string[]; weekend: boolean } | null;
 }

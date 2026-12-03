@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { handle, HttpError, requireUser } from "@/lib/auth";
-import { insertVisit, newId, ownedProfileIds, usableProfiles, visitsFor } from "@/lib/data";
+import { getCachedPlace, insertVisit, newId, ownedProfileIds, usableProfiles, visitsFor } from "@/lib/data";
 import { ratingReward, timeBucket } from "@/lib/engine";
 import { applyLearning, manualPlace } from "@/lib/learning";
 
@@ -18,6 +18,8 @@ export async function GET(req: Request) {
 
 const Body = z.object({
   placeName: z.string().trim().min(1).max(80),
+  placeId: z.string().max(200).optional(), // a real place picked from the suggestions
+  dishes: z.array(z.string().trim().min(1).max(60)).max(12).default([]),
   cuisines: z.array(z.string()).max(4),
   date: z.string(),
   mode: z.enum(["delivery", "pickup", "dinein"]),
@@ -38,15 +40,20 @@ export async function POST(req: Request) {
     const owned = new Set(await ownedProfileIds(user.id));
     const ratings = Object.fromEntries(Object.entries(v.ratings).filter(([pid]) => owned.has(pid) && v.profileIds.includes(pid)));
     const id = newId();
-    const placeId = `manual-${v.placeName.toLowerCase().replace(/[^a-z0-9]+/g, "-")}`;
+    // A place picked from suggestions links to the real listing (photo, address, and the
+    // same id Grubly spins with, so learning and "recently visited" line up).
+    const real = v.placeId ? await getCachedPlace(v.placeId) : null;
+    const placeId = real?.id ?? `manual-${v.placeName.toLowerCase().replace(/[^a-z0-9]+/g, "-")}`;
+    const cuisines = v.cuisines.length ? v.cuisines : (real?.cuisines ?? []);
     const d = new Date(v.date);
     const ctx = { bucket: timeBucket(v.hour ?? 19), moodIds: [] as string[], weekend: d.getDay() === 0 || d.getDay() === 6 };
     await insertVisit({
       id,
       createdByUserId: user.id,
       placeId,
-      placeName: v.placeName,
-      placeData: { cuisines: v.cuisines, photo: null, address: "", primaryLabel: "" },
+      placeName: real?.name ?? v.placeName,
+      placeData: { cuisines, photo: real?.photo ?? null, address: real?.address ?? "", primaryLabel: real?.primaryLabel ?? "" },
+      dishes: v.dishes,
       profileIds: v.profileIds,
       date: d.toISOString(),
       mode: v.mode,
@@ -55,7 +62,7 @@ export async function POST(req: Request) {
       status: "done",
       context: ctx,
     });
-    const place = manualPlace(placeId, v.placeName, v.cuisines);
+    const place = real ? { ...real, cuisines } : manualPlace(placeId, v.placeName, cuisines);
     for (const [pid, stars] of Object.entries(ratings)) {
       await applyLearning({ profileIds: [pid], place, ctx: { ...ctx, mode: v.mode }, reward: ratingReward(stars) });
     }

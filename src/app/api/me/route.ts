@@ -20,6 +20,7 @@ export async function GET() {
         email: user.email,
         emailVerified: !!user.emailVerifiedAt,
         twoFactor: mfaOn(user) ? { method: user.mfaMethod!, hint: mfaHint(user) ?? "" } : null,
+        tutorialSeen: !!user.tutorialSeenAt,
         recoveryCodesLeft: mfaOn(user) ? (user.recoveryCodes?.length ?? 0) : null,
       },
       settings: settingsOf(user),

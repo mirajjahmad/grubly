@@ -115,14 +115,10 @@ function Reel({ slot, pool, index, onLanded }: { slot: Slot; pool: ReelItem[]; i
           </div>
         </div>
       ) : (
-        <div className="grid h-full place-items-center p-2">
-          <motion.div
-            className="grid size-24 place-items-center rounded-full bg-white/5 text-5xl"
-            animate={{ rotate: [0, -8, 8, 0] }}
-            transition={{ repeat: Infinity, duration: 2.4, delay: index * 0.3 }}
-          >
-            {["🍕", "🍜", "🍨"][index % 3]}
-          </motion.div>
+        // Waiting to spin: an empty reel with a faint payline, no placeholder art.
+        <div className="relative grid h-full place-items-center p-2">
+          <div className="absolute inset-x-5 top-1/2 h-px bg-white/10" />
+          <span className="relative bg-[#1b1b1d] px-3 font-display text-5xl italic text-white/20">?</span>
         </div>
       )}
       {/* glass shine */}

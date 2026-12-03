@@ -1,6 +1,6 @@
 "use client";
 
-import { Check, Copy, Download, KeyRound, LogOut, MailCheck, MapPin, MonitorSmartphone, ShieldCheck, ShieldOff, Trash2 } from "lucide-react";
+import { Check, CircleHelp, Copy, Download, KeyRound, LogOut, MailCheck, MapPin, MonitorSmartphone, ShieldCheck, ShieldOff, Trash2 } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { useApp } from "@/components/AppProvider";
@@ -13,7 +13,7 @@ import { resendVerification } from "@/lib/verify-email";
 const input = "h-12 w-full rounded-2xl border border-line bg-cream px-4 outline-none focus:border-accent";
 
 export default function AccountPage() {
-  const { me, refresh, toast } = useApp();
+  const { me, refresh, toast, showGuide } = useApp();
   const router = useRouter();
   const [name, setName] = useState(me.user.name);
   const [locOpen, setLocOpen] = useState(false);
@@ -127,6 +127,20 @@ export default function AccountPage() {
         <Card className="space-y-3 p-6">
           <SectionTitle title="Notifications" />
           <NotificationSettings />
+        </Card>
+
+        <Card className="space-y-3 p-6">
+          <SectionTitle title="Help" />
+          <Row
+            icon={<CircleHelp className="size-5" />}
+            title="How to use Grubly"
+            hint="The full walkthrough: spinning, voting, ordering, rating and adding Grubly to your home screen."
+            action={
+              <Button size="sm" variant="outline" onClick={showGuide}>
+                Open guide
+              </Button>
+            }
+          />
         </Card>
 
         <div className="flex flex-wrap items-center justify-between gap-3 px-1">

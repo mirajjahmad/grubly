@@ -1,8 +1,9 @@
 "use client";
 
-import { LocateFixed, MapPin } from "lucide-react";
+import { LocateFixed } from "lucide-react";
 import { useState } from "react";
 import { api } from "@/lib/client";
+import { PlaceSearch, type Suggestion } from "./PlaceSearch";
 import { Button, Modal } from "./ui";
 
 export interface Loc {
@@ -27,11 +28,11 @@ export function LocationModal({
   const [busy, setBusy] = useState<"addr" | "gps" | null>(null);
   const [err, setErr] = useState<string | null>(null);
 
-  const lookup = async () => {
+  const choose = async (find: () => Promise<Loc>) => {
     setBusy("addr");
     setErr(null);
     try {
-      const hit = await api<Loc>("/api/geocode", { body: { query: q } });
+      const hit = await find();
       if (saveAsHome) await api("/api/account/settings", { method: "PATCH", body: { address: hit.label, lat: hit.lat, lng: hit.lng } });
       onPicked(hit, saveAsHome);
     } catch (e) {
@@ -39,6 +40,13 @@ export function LocationModal({
     } finally {
       setBusy(null);
     }
+  };
+
+  // Typed text without picking a suggestion: best match for the whole string.
+  const lookup = () => choose(() => api<Loc>("/api/geocode", { body: { query: q } }));
+  const pickSuggestion = (sug: Suggestion, session: string) => {
+    setQ(sug.secondary ? `${sug.main}, ${sug.secondary}` : sug.main);
+    choose(() => api<Loc>(`/api/places/details?${new URLSearchParams({ id: sug.id, kind: "address", session })}`));
   };
 
   const gps = () => {
@@ -67,16 +75,7 @@ export function LocationModal({
         }}
         className="space-y-3"
       >
-        <div className="flex items-center gap-2 rounded-2xl border border-line bg-cream px-4 focus-within:border-accent">
-          <MapPin className="size-4 text-muted" />
-          <input
-            autoFocus
-            value={q}
-            onChange={(e) => setQ(e.target.value)}
-            placeholder="Address, neighborhood or zip"
-            className="h-12 flex-1 bg-transparent outline-none"
-          />
-        </div>
+        <PlaceSearch kind="address" value={q} onChange={setQ} onPick={pickSuggestion} placeholder="Address, neighborhood or zip" autoFocus />
         {err ? <p className="text-sm font-medium text-rose-ink">{err}</p> : null}
         <Button type="submit" className="w-full" loading={busy === "addr"} disabled={!q.trim()}>
           {saveAsHome ? "Save as home base" : "Use this address"}

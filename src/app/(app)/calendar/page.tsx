@@ -3,10 +3,12 @@
 import { ChevronLeft, ChevronRight, Plus, Trash2 } from "lucide-react";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useApp } from "@/components/AppProvider";
+import { DishPicker } from "@/components/DishPicker";
+import { PlaceSearch, type Suggestion } from "@/components/PlaceSearch";
 import { Avatar, Button, Card, Chip, cx, Empty, Modal, PlaceImage, Segmented, SectionTitle, Stars } from "@/components/ui";
 import { api } from "@/lib/client";
 import { CUISINE_BY_KEY, CUISINES, cuisineEmoji } from "@/lib/cuisines";
-import type { DiningMode, Visit } from "@/lib/types";
+import type { DiningMode, Place, Visit } from "@/lib/types";
 
 const dayKey = (d: Date) => `${d.getFullYear()}-${d.getMonth()}-${d.getDate()}`;
 const MODE_LABEL: Record<DiningMode, string> = { delivery: "🛵 Delivery", pickup: "🥡 Pickup", dinein: "🍽️ Dined out" };
@@ -165,6 +167,7 @@ export default function CalendarPage() {
                     <div className="text-xs text-muted">
                       {new Date(v.date).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })} · {MODE_LABEL[v.mode]}
                     </div>
+                    {v.dishes.length ? <div className="truncate text-xs text-muted">{v.dishes.join(", ")}</div> : null}
                     <div className="mt-1 flex items-center gap-1">
                       {v.profileIds.map((pid) => (profiles[pid] ? <Avatar key={pid} emoji={profiles[pid].emoji} color={profiles[pid].color} size={20} /> : null))}
                       {v.status === "planned" ? <span className="ml-1 rounded-full bg-butter px-2 py-0.5 text-[10px] font-bold text-butter-ink">Not rated yet</span> : null}
@@ -196,6 +199,7 @@ function VisitModal({ visit, onClose, onChanged }: { visit: Visit | null; onClos
   const { me, toast } = useApp();
   const [ratings, setRatings] = useState<Record<string, number>>(visit?.ratings ?? {});
   const [note, setNote] = useState(visit?.note ?? "");
+  const [dishes, setDishes] = useState<string[]>(visit?.dishes ?? []);
   const [busy, setBusy] = useState(false);
   if (!visit) return null;
   const save = async () => {
@@ -204,7 +208,7 @@ function VisitModal({ visit, onClose, onChanged }: { visit: Visit | null; onClos
       const changed = Object.fromEntries(Object.entries(ratings).filter(([k, v]) => visit.ratings[k] !== v));
       await api(`/api/visits/${visit.id}`, {
         method: "PATCH",
-        body: { ratings: Object.keys(changed).length ? changed : undefined, note: note.trim() || undefined, status: "done" },
+        body: { ratings: Object.keys(changed).length ? changed : undefined, note: note.trim() || undefined, dishes, status: "done" },
       });
       toast(note.trim() && note !== visit.note ? "Saved. The Memory agent is taking notes 🧠" : "Saved ✓");
       onChanged();
@@ -244,6 +248,9 @@ function VisitModal({ visit, onClose, onChanged }: { visit: Visit | null; onClos
           );
         })}
       </div>
+      <div className="mb-4">
+        <DishPicker placeId={visit.placeId} value={dishes} onChange={setDishes} />
+      </div>
       <textarea
         value={note}
         onChange={(e) => setNote(e.target.value)}
@@ -270,6 +277,8 @@ function VisitModal({ visit, onClose, onChanged }: { visit: Visit | null; onClos
 function LogModal({ open, date, onClose, onSaved }: { open: boolean; date: Date; onClose: () => void; onSaved: () => void }) {
   const { me, toast } = useApp();
   const [name, setName] = useState("");
+  const [place, setPlace] = useState<Place | null>(null); // set when picked from the suggestions
+  const [dishes, setDishes] = useState<string[]>([]);
   const [cuisines, setCuisines] = useState<string[]>([]);
   const [mode, setMode] = useState<DiningMode>("dinein");
   const [who, setWho] = useState<string[]>(me.myProfileId ? [me.myProfileId] : []);
@@ -278,6 +287,19 @@ function LogModal({ open, date, onClose, onSaved }: { open: boolean; date: Date;
   const [hour, setHour] = useState(19);
   const [busy, setBusy] = useState(false);
 
+  const pickPlace = async (sug: Suggestion, session: string) => {
+    setName(sug.main);
+    try {
+      const { place: p } = await api<{ place: Place }>(`/api/places/details?${new URLSearchParams({ id: sug.id, kind: "restaurant", session })}`);
+      setPlace(p);
+      setName(p.name);
+      if (p.cuisines.length) setCuisines(p.cuisines.slice(0, 3));
+      if (p.delivery === false && p.takeout === false) setMode("dinein");
+    } catch {
+      setPlace(null);
+    }
+  };
+
   const save = async () => {
     setBusy(true);
     try {
@@ -285,6 +307,8 @@ function LogModal({ open, date, onClose, onSaved }: { open: boolean; date: Date;
       await api("/api/visits", {
         body: {
           placeName: name,
+          placeId: place?.id,
+          dishes,
           cuisines,
           date: new Date(y, m - 1, d, hour).toISOString(),
           hour,
@@ -295,6 +319,8 @@ function LogModal({ open, date, onClose, onSaved }: { open: boolean; date: Date;
       });
       toast("Logged 🍽️");
       setName("");
+      setPlace(null);
+      setDishes([]);
       setCuisines([]);
       setRatings({});
       onSaved();
@@ -308,12 +334,32 @@ function LogModal({ open, date, onClose, onSaved }: { open: boolean; date: Date;
   return (
     <Modal open={open} onClose={onClose} title="Log a meal" wide>
       <div className="space-y-4">
-        <input
-          value={name}
-          onChange={(e) => setName(e.target.value)}
-          placeholder="Where did you eat?"
-          className="h-12 w-full rounded-2xl border border-line bg-cream px-4 font-semibold outline-none focus:border-accent"
-        />
+        <div>
+          <PlaceSearch
+            kind="restaurant"
+            value={name}
+            onChange={(t) => {
+              setName(t);
+              if (place && t !== place.name) setPlace(null); // typing again un-links the picked place
+            }}
+            onPick={pickPlace}
+            near={me.settings.lat != null && me.settings.lng != null ? { lat: me.settings.lat, lng: me.settings.lng } : null}
+            placeholder="Where did you eat?"
+            autoFocus
+          />
+          {place ? (
+            <div className="mt-2 flex items-center gap-3 rounded-2xl bg-cream p-2.5">
+              <PlaceImage photo={place.photo} emoji={cuisineEmoji(place.cuisines)} name={place.name} className="size-11 shrink-0 rounded-xl" />
+              <div className="min-w-0 text-sm">
+                <div className="truncate font-semibold">{place.name}</div>
+                <div className="truncate text-xs text-muted">
+                  {place.primaryLabel}
+                  {place.address ? ` · ${place.address}` : ""}
+                </div>
+              </div>
+            </div>
+          ) : null}
+        </div>
         <div className="grid grid-cols-2 gap-3">
           <input type="date" value={day} onChange={(e) => setDay(e.target.value)} className="h-12 rounded-2xl border border-line bg-cream px-3 outline-none" />
           <select value={hour} onChange={(e) => setHour(Number(e.target.value))} className="h-12 rounded-2xl border border-line bg-cream px-3 outline-none">
@@ -335,6 +381,7 @@ function LogModal({ open, date, onClose, onSaved }: { open: boolean; date: Date;
             ))}
           </div>
         </div>
+        <DishPicker placeId={place?.id ?? null} value={dishes} onChange={setDishes} />
         <div>
           <div className="mb-2 text-sm font-semibold text-muted">Who ate, and how was it?</div>
           <div className="space-y-2">

@@ -1,12 +1,13 @@
 "use client";
 
-import { CalendarHeart, CircleUser, Dices, Heart, LogOut, MailWarning, SlidersHorizontal, Users, X } from "lucide-react";
+import { CalendarHeart, CircleHelp, CircleUser, Dices, Heart, LogOut, MailWarning, SlidersHorizontal, Users, X } from "lucide-react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useCallback, useEffect, useState, type ReactNode } from "react";
 import { AppProvider, useMe } from "@/components/AppProvider";
 import { Logo } from "@/components/Logo";
 import { GroupBanner } from "@/components/GroupBanner";
+import { Guide } from "@/components/Guide";
 import { registerSW } from "@/components/Notifications";
 import { cx, Toast } from "@/components/ui";
 import { api } from "@/lib/client";
@@ -27,6 +28,19 @@ export function AppShell({ children }: { children: ReactNode }) {
   const router = useRouter();
   const [toastMsg, setToast] = useState<string | null>(null);
   const [hideVerify, setHideVerify] = useState(false);
+  const [guideOpen, setGuideOpen] = useState(false);
+  const showGuide = useCallback(() => setGuideOpen(true), []);
+  // First visit after sign-up (or the first since the guide shipped): show it once, and remember that.
+  const onboarded = Boolean(me?.profiles.find((p) => p.id === me.myProfileId)?.onboarded);
+  const needsGuide = Boolean(me && onboarded && !me.user.tutorialSeen);
+  useEffect(() => {
+    if (!needsGuide) return;
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- one-time open driven by server state
+    setGuideOpen(true);
+    api("/api/account/tutorial", { method: "POST" })
+      .then(() => refresh())
+      .catch(() => {});
+  }, [needsGuide, refresh]);
   const clearToast = useCallback(() => setToast(null), []);
   const doRefresh = useCallback(async () => {
     await refresh();
@@ -53,7 +67,7 @@ export function AppShell({ children }: { children: ReactNode }) {
   };
 
   return (
-    <AppProvider me={me} refresh={doRefresh} toast={setToast}>
+    <AppProvider me={me} refresh={doRefresh} toast={setToast} showGuide={showGuide}>
       <div className="flex min-h-dvh">
         {/* Desktop sidebar */}
         <aside className="sticky top-0 hidden h-dvh w-[92px] shrink-0 flex-col items-center gap-2 py-6 lg:flex">
@@ -78,6 +92,10 @@ export function AppShell({ children }: { children: ReactNode }) {
               );
             })}
           </nav>
+          <button onClick={showGuide} className="flex w-[72px] flex-col items-center gap-1 rounded-2xl py-3 text-[11px] font-semibold text-muted hover:bg-white hover:text-ink cursor-pointer">
+            <CircleHelp className="size-5" />
+            How to use
+          </button>
           <button onClick={logout} className="flex w-[72px] flex-col items-center gap-1 rounded-2xl py-3 text-[11px] font-semibold text-muted hover:bg-white hover:text-ink cursor-pointer">
             <LogOut className="size-5" />
             Log out
@@ -124,6 +142,7 @@ export function AppShell({ children }: { children: ReactNode }) {
           </div>
         </nav>
       </div>
+      <Guide open={guideOpen} onClose={() => setGuideOpen(false)} />
       <Toast message={toastMsg} onDone={clearToast} />
     </AppProvider>
   );

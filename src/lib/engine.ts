@@ -99,6 +99,8 @@ export function isAllowed(p: Place, party: Profile[], mode: DiningMode, dials: D
   for (const m of party) {
     const d = m.baseline.dietary;
     if (d.includes("no_seafood") && p.cuisines.includes("seafood")) return false;
+    // Steakhouses and brisket joints are built around beef; burgers/BBQ are only sunk (see beefHeavy).
+    if (d.includes("no_beef") && /steak|brisket|churrasc|korean barbecue/i.test(`${p.primaryLabel} ${p.name}`)) return false;
     if ((d.includes("vegan") || d.includes("vegetarian")) && p.servesVegetarian === false) return false;
   }
   return true;
@@ -160,6 +162,9 @@ export function scorePlaces(input: ScoreInput): Scored[] {
     if (place.ratingCount) s += Math.min(0.6, Math.log10(place.ratingCount) * 0.2);
     s -= distanceKm * 0.18;
     for (const mood of activeMoods) for (const [f, b] of Object.entries(mood.boosts)) s += (features[f] ?? 0) * b;
+
+    // No-beef eaters can still find chicken/veggie options at burger & BBQ spots, but rarely want them.
+    if (party.some((m) => m.baseline.dietary.includes("no_beef")) && place.cuisines.some((c) => c === "burger" || c === "bbq")) s -= 2.5;
 
     // Dials.
     const p = place.priceLevel;

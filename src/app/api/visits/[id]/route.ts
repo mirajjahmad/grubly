@@ -11,6 +11,7 @@ const Body = z.object({
   status: z.enum(["planned", "done", "skipped"]).optional(),
   ratings: z.record(z.string(), z.number().int().min(1).max(5)).optional(),
   note: z.string().trim().max(300).optional(),
+  dishes: z.array(z.string().trim().min(1).max(60)).max(12).optional(),
   date: z.string().optional(),
 });
 
@@ -29,7 +30,7 @@ export async function PATCH(req: Request, ctx: { params: Promise<{ id: string }>
     const status = body.status ?? (Object.keys(newRatings).length ? "done" : visit.status);
     await db
       .update(schema.visits)
-      .set({ status, ratings, note: body.note ?? visit.note, date: body.date ?? visit.date })
+      .set({ status, ratings, note: body.note ?? visit.note, dishes: body.dishes ?? visit.dishes, date: body.date ?? visit.date })
       .where(eq(schema.visits.id, id));
 
     const place = await resolvePlace(visit.placeId, { name: visit.placeName, cuisines: visit.placeData.cuisines });

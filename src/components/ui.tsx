@@ -195,12 +195,15 @@ export function Modal({
   title,
   children,
   wide,
+  roomy,
 }: {
   open: boolean;
   onClose: () => void;
   title?: ReactNode;
   children: ReactNode;
   wide?: boolean;
+  /** Extra breathing room around the content (e.g. the guide). */
+  roomy?: boolean;
 }) {
   useEffect(() => {
     if (!open) return;
@@ -227,8 +230,10 @@ export function Modal({
             exit={{ y: 60, opacity: 0 }}
             transition={{ type: "spring", bounce: 0.2, duration: 0.45 }}
             className={cx(
-              "safe-bottom max-h-[92dvh] w-full overflow-y-auto rounded-t-[28px] bg-white p-6 shadow-pop sm:rounded-[28px]",
-              wide ? "sm:max-w-2xl" : "sm:max-w-md",
+              // bottom padding includes the iPhone home-bar inset (the unlayered .safe-bottom would zero it)
+              "max-h-[92dvh] w-full overflow-y-auto rounded-t-[28px] bg-white shadow-pop sm:rounded-[28px]",
+              roomy ? "px-7 pt-7 pb-[max(2rem,env(safe-area-inset-bottom))] sm:max-w-lg sm:p-10" : "px-6 pt-6 pb-[max(1.5rem,env(safe-area-inset-bottom))]",
+              !roomy && (wide ? "sm:max-w-2xl" : "sm:max-w-md"),
             )}
           >
             <div className="mb-4 flex items-start justify-between gap-4">

@@ -15,6 +15,20 @@
       "when": 1796196612312,
       "tag": "0001_order_links",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "6",
+      "when": 1796256939752,
+      "tag": "0002_tutorial",
+      "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "6",
+      "when": 1796257087258,
+      "tag": "0003_menus_dishes",
+      "breakpoints": true
     }
   ]
 }

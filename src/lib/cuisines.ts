@@ -65,6 +65,7 @@ export const DIETARY = [
   { key: "halal", label: "Halal", emoji: "☪️" },
   { key: "gluten_free", label: "Gluten-free", emoji: "🌾" },
   { key: "no_pork", label: "No pork", emoji: "🐖" },
+  { key: "no_beef", label: "No beef", emoji: "🐄" },
   { key: "no_seafood", label: "No seafood", emoji: "🦐" },
   { key: "nut_allergy", label: "Nut allergy", emoji: "🥜" },
 ];

@@ -6,7 +6,7 @@ import { api, ApiError } from "@/lib/client";
 import type { Crew, Dials, Friend, Mood, Profile } from "@/lib/types";
 
 export interface Me {
-  user: { id: string; name: string; email: string; emailVerified: boolean; twoFactor: { method: "totp" | "sms" | "email"; hint: string } | null; recoveryCodesLeft: number | null };
+  user: { id: string; name: string; email: string; emailVerified: boolean; twoFactor: { method: "totp" | "sms" | "email"; hint: string } | null; recoveryCodesLeft: number | null; tutorialSeen: boolean };
   settings: { address: string | null; lat: number | null; lng: number | null; dials: Dials };
   profiles: Profile[]; // you, your guests, friends and crewmates
   crews: Crew[];
@@ -21,6 +21,8 @@ interface Ctx {
   me: Me;
   refresh: () => Promise<void>;
   toast: (m: string) => void;
+  /** Open the "how Grubly works" guide. */
+  showGuide: () => void;
 }
 
 const AppCtx = createContext<Ctx | null>(null);
@@ -55,6 +57,6 @@ export function useMe(opts: { requireOnboarded?: boolean } = {}) {
   return { me, refresh: load };
 }
 
-export function AppProvider({ me, refresh, toast, children }: Ctx & { children: ReactNode }) {
-  return <AppCtx.Provider value={{ me, refresh, toast }}>{children}</AppCtx.Provider>;
+export function AppProvider({ me, refresh, toast, showGuide, children }: Ctx & { children: ReactNode }) {
+  return <AppCtx.Provider value={{ me, refresh, toast, showGuide }}>{children}</AppCtx.Provider>;
 }

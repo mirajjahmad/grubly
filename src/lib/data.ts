@@ -258,6 +258,7 @@ export function toVisit(r: typeof schema.visits.$inferSelect): Visit {
     mode: r.mode,
     ratings: r.ratings ?? {},
     note: r.note,
+    dishes: r.dishes ?? [],
     status: r.status,
     context: r.context ?? null,
   };

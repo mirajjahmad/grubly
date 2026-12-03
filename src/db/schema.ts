@@ -30,6 +30,8 @@ export const users = sqliteTable("users", {
   recoveryCodes: text("recovery_codes", { mode: "json" }).$type<string[]>(), // bcrypt hashes
   sessionVersion: integer("session_version").notNull().default(1), // bump to sign out everywhere
   settings: text("settings", { mode: "json" }).$type<UserSettings>().notNull(),
+  // When the "how Grubly works" guide was shown. Null = show it on the next visit (new and existing users).
+  tutorialSeenAt: text("tutorial_seen_at"),
   createdAt: text("created_at").notNull().$defaultFn(now),
 });
 
@@ -210,6 +212,7 @@ export const visits = sqliteTable(
     mode: text("mode").$type<DiningMode>().notNull(),
     ratings: text("ratings", { mode: "json" }).$type<Record<string, number>>().notNull(),
     note: text("note"),
+    dishes: text("dishes", { mode: "json" }).$type<string[]>(), // what was ordered, e.g. ["Pad see ew", "Thai iced tea"]
     status: text("status").$type<"planned" | "done" | "skipped">().notNull(),
     context: text("context", { mode: "json" }).$type<{ bucket: TimeBucket; moodIds: string[]; weekend: boolean } | null>(),
     createdAt: text("created_at").notNull().$defaultFn(now),
@@ -232,6 +235,13 @@ export const placeCache = sqliteTable("place_cache", {
   id: text("id").primaryKey(),
   data: text("data", { mode: "json" }).$type<Place>().notNull(),
   fetchedAt: text("fetched_at").notNull().$defaultFn(now),
+});
+
+/** A restaurant's dishes, read from its menu online (for "what did you get?" suggestions). */
+export const menus = sqliteTable("menus", {
+  placeId: text("place_id").primaryKey(),
+  dishes: text("dishes", { mode: "json" }).$type<string[]>().notNull(), // empty = looked, no menu found
+  checkedAt: text("checked_at").notNull().$defaultFn(now),
 });
 
 /** Exact store pages on delivery/booking sites, found by web search. url = null means "looked, not listed". */

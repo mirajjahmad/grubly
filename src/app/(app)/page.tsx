@@ -1,7 +1,7 @@
 "use client";
 
 import { AnimatePresence, motion } from "framer-motion";
-import { Check, ChevronDown, MapPin, Navigation, RotateCcw, Sparkles, Star, ThumbsDown, Wand2, X } from "lucide-react";
+import { Check, ChevronDown, CircleHelp, MapPin, Navigation, RotateCcw, Sparkles, Star, ThumbsDown, Wand2, X } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -29,7 +29,7 @@ const MIN_SPIN_MS = 1500;
 const LS = "grubly:spin-prefs";
 
 export default function SpinPage() {
-  const { me, toast, refresh } = useApp();
+  const { me, toast, refresh, showGuide } = useApp();
   const mine = me.profiles.find((p) => p.id === me.myProfileId) ?? me.profiles[0];
 
   // ---- Spin settings (remembered per device) ----
@@ -279,6 +279,13 @@ export default function SpinPage() {
           </h1>
         </div>
         <div className="flex items-center gap-2">
+          <button
+            onClick={showGuide}
+            aria-label="How to use Grubly"
+            className="flex items-center gap-1.5 rounded-full bg-white px-3.5 py-2.5 text-sm font-semibold text-muted shadow-card hover:text-ink lg:hidden cursor-pointer"
+          >
+            <CircleHelp className="size-4" /> How to use
+          </button>
           <button
             onClick={() => setLocOpen(true)}
             className="flex max-w-[260px] items-center gap-2 rounded-full bg-white px-4 py-2.5 text-sm font-semibold shadow-card hover:shadow-pop cursor-pointer"

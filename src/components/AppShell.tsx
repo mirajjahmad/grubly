@@ -8,6 +8,7 @@ import { AppProvider, useMe } from "@/components/AppProvider";
 import { Logo } from "@/components/Logo";
 import { GroupBanner } from "@/components/GroupBanner";
 import { Guide } from "@/components/Guide";
+import { InstallBanner } from "@/components/InstallBanner";
 import { registerSW } from "@/components/Notifications";
 import { cx, Toast } from "@/components/ui";
 import { api } from "@/lib/client";
@@ -143,6 +144,7 @@ export function AppShell({ children }: { children: ReactNode }) {
         </nav>
       </div>
       <Guide open={guideOpen} onClose={() => setGuideOpen(false)} />
+      <InstallBanner hidden={guideOpen || needsGuide} />
       <Toast message={toastMsg} onDone={clearToast} />
     </AppProvider>
   );

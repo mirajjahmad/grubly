@@ -160,7 +160,9 @@ export function scorePlaces(input: ScoreInput): Scored[] {
     // Unreviewed Google listings are often junk or mislabeled; let them through, but sink them.
     else if (!place.demo && !place.id.startsWith("manual-")) s -= 1.5;
     if (place.ratingCount) s += Math.min(0.6, Math.log10(place.ratingCount) * 0.2);
-    s -= distanceKm * 0.18;
+    // Closer is better, relative to how far you'll go: at the default ~8 mi that's the old
+    // 0.18/km; at 75 mi a 40-minute drive isn't punished like a 40-minute walk.
+    s -= distanceKm * 0.18 * Math.min(1, 13 / dials.maxDistanceKm);
     for (const mood of activeMoods) for (const [f, b] of Object.entries(mood.boosts)) s += (features[f] ?? 0) * b;
 
     // No-beef eaters can still find chicken/veggie options at burger & BBQ spots, but rarely want them.

@@ -1,3 +1,4 @@
+import { MAX_DISTANCE_KM } from "@/lib/units";
 import { eq } from "drizzle-orm";
 import { z } from "zod";
 import { db, schema } from "@/db";
@@ -12,7 +13,7 @@ const BaselineSchema = z.object({
   spice: z.number().min(0).max(3),
   priceMin: z.number().int().min(1).max(4),
   priceMax: z.number().int().min(1).max(4),
-  maxDistanceKm: z.number().min(0.5).max(50),
+  maxDistanceKm: z.number().min(0.5).max(MAX_DISTANCE_KM),
   adventurousness: z.number().min(0).max(1),
   favoriteModes: z.array(z.enum(["delivery", "pickup", "dinein"])),
   pickiness: z.number().min(0).max(1),

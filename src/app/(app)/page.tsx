@@ -15,7 +15,7 @@ import { Avatar, Button, Card, Chip, cx, Segmented, Stars } from "@/components/u
 import { VetoSheet } from "@/components/VetoSheet";
 import { api, greeting } from "@/lib/client";
 import { parseCraving } from "@/lib/cravings";
-import { fmtMi, MAX_MI, miToKm, sliderMi } from "@/lib/units";
+import { DIST_LAST, distStep, fmtMi, fmtStep, stepKm } from "@/lib/units";
 import type { Dials, DiningMode, Pick, SpinEvent, Visit } from "@/lib/types";
 
 type Stage = "scout" | "taste" | "curate" | "done";
@@ -546,17 +546,17 @@ export default function SpinPage() {
                     <label className="block">
                       <div className="mb-2 flex justify-between text-sm font-semibold">
                         <span>Max distance</span>
-                        <span className="text-accent-dark">{sliderMi(dials.maxDistanceKm)} mi</span>
+                        <span className="text-accent-dark">{fmtStep(distStep(dials.maxDistanceKm))}</span>
                       </div>
                       <input
                         type="range"
                         className="dial w-full"
-                        min={1}
-                        max={MAX_MI}
+                        min={0}
+                        max={DIST_LAST}
                         step={1}
-                        value={sliderMi(dials.maxDistanceKm)}
-                        style={{ ["--fill" as string]: `${((sliderMi(dials.maxDistanceKm) - 1) / (MAX_MI - 1)) * 100}%` }}
-                        onChange={(e) => setDials((d) => ({ ...d, maxDistanceKm: miToKm(Number(e.target.value)) }))}
+                        value={distStep(dials.maxDistanceKm)}
+                        style={{ ["--fill" as string]: `${(distStep(dials.maxDistanceKm) / DIST_LAST) * 100}%` }}
+                        onChange={(e) => setDials((d) => ({ ...d, maxDistanceKm: stepKm(Number(e.target.value)) }))}
                       />
                     </label>
                     <p className="text-xs text-muted">

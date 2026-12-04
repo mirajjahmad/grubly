@@ -1,28 +1,12 @@
 "use client";
 
 import { ArrowLeft, ArrowRight, Check, MoreVertical, PlusSquare, Share } from "lucide-react";
-import { useEffect, useState, type ReactNode } from "react";
+import { useState, type ReactNode } from "react";
+import { detectDevice, useInstallPrompt } from "@/lib/install";
 import { Button, cx, Modal } from "./ui";
 
 // The "how Grubly works" guide: shown once automatically (new and existing accounts),
 // then any time from the "How to use" buttons.
-
-type Platform = "ios" | "android" | "desktop";
-
-interface InstallPromptEvent extends Event {
-  prompt: () => Promise<void>;
-  userChoice: Promise<{ outcome: "accepted" | "dismissed" }>;
-}
-
-function detect(): { platform: Platform; installed: boolean } {
-  if (typeof window === "undefined") return { platform: "desktop", installed: false };
-  const ua = navigator.userAgent;
-  const ios = /iPhone|iPad|iPod/i.test(ua) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
-  const android = /Android/i.test(ua);
-  const installed =
-    window.matchMedia("(display-mode: standalone)").matches || (navigator as Navigator & { standalone?: boolean }).standalone === true;
-  return { platform: ios ? "ios" : android ? "android" : "desktop", installed };
-}
 
 function Step({ n, children }: { n: number; children: ReactNode }) {
   return (
@@ -46,16 +30,8 @@ function Point({ emoji, title, children }: { emoji: string; title: string; child
 }
 
 function HomeScreen() {
-  const [{ platform, installed }] = useState(detect);
-  const [prompt, setPrompt] = useState<InstallPromptEvent | null>(null);
-  useEffect(() => {
-    const onPrompt = (e: Event) => {
-      e.preventDefault();
-      setPrompt(e as InstallPromptEvent);
-    };
-    window.addEventListener("beforeinstallprompt", onPrompt);
-    return () => window.removeEventListener("beforeinstallprompt", onPrompt);
-  }, []);
+  const [{ platform, installed }] = useState(detectDevice);
+  const { canPrompt, install } = useInstallPrompt();
 
   if (installed)
     return (
@@ -69,14 +45,8 @@ function HomeScreen() {
       <p className="text-sm leading-relaxed text-muted">
         Grubly works like an app when it lives on your home screen: one tap to open, full-screen, and it can remind you to rate your meals.
       </p>
-      {prompt ? (
-        <Button
-          className="w-full"
-          onClick={async () => {
-            await prompt.prompt();
-            setPrompt(null);
-          }}
-        >
+      {canPrompt ? (
+        <Button className="w-full" onClick={install}>
           <PlusSquare className="size-4" /> Add Grubly to this device
         </Button>
       ) : null}

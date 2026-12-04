@@ -132,7 +132,7 @@ async function searchNearby(lat: number, lng: number, radiusM: number, types: st
       includedTypes,
       maxResultCount: 20,
       rankPreference: rank,
-      locationRestriction: { circle: { center: { latitude: lat, longitude: lng }, radius: Math.min(radiusM, 50000) } },
+      locationRestriction: { circle: { center: { latitude: lat, longitude: lng }, radius: Math.min(radiusM, GOOGLE_MAX_RADIUS_M) } },
     }),
   });
   if (!res.ok) {
@@ -148,6 +148,14 @@ async function searchNearby(lat: number, lng: number, radiusM: number, types: st
   }
   const json = (await res.json()) as { places?: GPlace[] };
   return json.places ?? [];
+}
+
+const GOOGLE_MAX_RADIUS_M = 50_000;
+
+/** The point `km` away from (lat, lng) along compass bearing `deg`. */
+function offset(lat: number, lng: number, km: number, deg: number) {
+  const r = (deg * Math.PI) / 180;
+  return { lat: lat + (km / 111.32) * Math.cos(r), lng: lng + (km / (111.32 * Math.cos((lat * Math.PI) / 180))) * Math.sin(r) };
 }
 
 const cache = new Map<string, { at: number; places: Place[] }>();
@@ -170,7 +178,18 @@ export async function scoutPlaces(lat: number, lng: number, radiusKm: number): P
     { types: ["ice_cream_shop", "dessert_shop", "bakery", "cafe", "coffee_shop", "donut_shop"], rank: "POPULARITY" },
     { types: allCuisineTypes.filter((t) => t.endsWith("_restaurant")).slice(0, 50), rank: "POPULARITY" },
   ];
-  const results = await Promise.allSettled(groups.map((g) => searchNearby(lat, lng, radiusM, g.types, g.rank)));
+  const searches = groups.map((g) => searchNearby(lat, lng, radiusM, g.types, g.rank));
+  // Google caps one search at a 50 km circle. For longer drives, ring the centre with six
+  // overlapping circles reaching out to the full radius (popular restaurants only, to keep cost down).
+  if (radiusM > GOOGLE_MAX_RADIUS_M) {
+    const ringKm = Math.min(GOOGLE_MAX_RADIUS_M / 1000, radiusKm / 2);
+    const outKm = radiusKm - ringKm;
+    for (let b = 0; b < 360; b += 60) {
+      const c = offset(lat, lng, outKm, b);
+      searches.push(searchNearby(c.lat, c.lng, ringKm * 1000, ["restaurant"], "POPULARITY"));
+    }
+  }
+  const results = await Promise.allSettled(searches);
   const seen = new Map<string, Place>();
   for (const r of results) {
     if (r.status !== "fulfilled") {

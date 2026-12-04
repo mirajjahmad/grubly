@@ -6,7 +6,7 @@ import { useApp } from "@/components/AppProvider";
 import { KindPicker } from "@/components/KindPicker";
 import { Button, Card, Chip, cx, Dial, Modal, Segmented, SectionTitle, Toggle } from "@/components/ui";
 import { api } from "@/lib/client";
-import { MAX_MI, miToKm, sliderMi } from "@/lib/units";
+import { DIST_LAST, distStep, fmtStep, stepKm } from "@/lib/units";
 import { CUISINES } from "@/lib/cuisines";
 import type { Dials, Mood } from "@/lib/types";
 
@@ -88,7 +88,7 @@ export default function TunerPage() {
               ))}
             </div>
           </div>
-          <Dial label="Max distance" value={sliderMi(dials.maxDistanceKm)} min={1} max={MAX_MI} step={1} onChange={(v) => set("maxDistanceKm", miToKm(v))} format={(v) => `${v} mi`} />
+          <Dial label="Max distance" value={distStep(dials.maxDistanceKm)} min={0} max={DIST_LAST} step={1} onChange={(v) => set("maxDistanceKm", stepKm(v))} format={fmtStep} />
           <Dial label="Familiar ↔ New" value={dials.adventure} onChange={(v) => set("adventure", v)} left="🏠 Our regulars" right="🧭 Somewhere new" />
           <Dial label="Light ↔ Indulgent" value={dials.indulgence} onChange={(v) => set("indulgence", v)} left="🥗 Keep it light" right="🍟 Go all in" />
           <Dial label="Predictable ↔ Chaos" value={dials.surprise} onChange={(v) => set("surprise", v)} left="🎯 Best match" right="🎲 Surprise me" />

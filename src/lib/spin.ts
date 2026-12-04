@@ -8,6 +8,7 @@ import { demoPlaces } from "./demo-places";
 import { cachePlaces, getMoods, newId, usableProfiles, visitsFor } from "./data";
 import { BUCKET_LABEL, diversePick, jitter, scorePlaces, timeBucket, type EngineContext, type Scored } from "./engine";
 import { distanceKm, hasPlacesKey, scoutPlaces } from "./places";
+import { MAX_DISTANCE_KM } from "./units";
 import type { Mood, Pick, Profile, SpinEvent } from "./types";
 
 export type SpinInputT = z.infer<typeof SpinInput>;
@@ -87,7 +88,7 @@ export async function runSpin(
     // 1. Scout
     send({ type: "status", stage: "scout", message: `Scouting food near ${input.locationLabel || "you"}…` });
     const demo = !hasPlacesKey();
-    const radius = Math.max(1, Math.min(input.dials.maxDistanceKm, 25));
+    const radius = Math.max(1, Math.min(input.dials.maxDistanceKm, MAX_DISTANCE_KM));
     const raw = demo ? demoPlaces(input.lat, input.lng) : await scoutPlaces(input.lat, input.lng, radius);
     const places = raw.map((place) => ({ place, distanceKm: distanceKm(input.lat, input.lng, place.lat, place.lng) }));
     send({
